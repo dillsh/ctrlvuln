@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgres
+    container_name: cve-db
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: cve-user
+      POSTGRES_PASSWORD: secure-password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-user-db.sh:/docker-entrypoint-initdb.d/init-user-db.sh
+
+  temporal:
+    image: temporalio/auto-setup
+    depends_on:
+      - postgres
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: cve-user
+      POSTGRES_PWD: secure-password
+      POSTGRES_SEEDS: postgres
+    ports:
+      - "7233:7233"
+
+  temporal-web:
+    image: temporalio/ui
+    depends_on:
+      - temporal
+    environment:
+      - TEMPORAL_ADDRESS=temporal:7233
+    ports:
+      - "8233:8080"
+
+
+volumes:
+  postgres_data:

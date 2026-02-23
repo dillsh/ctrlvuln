@@ -1,0 +1,14 @@
+version: '3'
+
+tasks:
+  du: # from docker-up
+    cmds:
+      - docker-compose up -d
+
+  ds: # from docker-stop
+    cmds:
+      - docker-compose stop
+
+  dd: # from docker-down
+    cmds:
+      - docker-compose down
