@@ -12,3 +12,7 @@ tasks:
   dd: # from docker-down
     cmds:
       - docker-compose down
+
+  ddv: # from docker-down-volume
+    cmds:
+      - docker-compose down -v
