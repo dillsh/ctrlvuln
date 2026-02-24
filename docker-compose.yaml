@@ -22,9 +22,9 @@ services:
       DB_PORT: 5432
       POSTGRES_USER: cve-user
       POSTGRES_SEEDS: postgres
-      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
     secrets:
       - postgres_password
+    entrypoint: ["/bin/sh", "-c", "export POSTGRES_PWD=$(cat /run/secrets/postgres_password) && /etc/temporal/entrypoint.sh"]
     ports:
       - "7233:7233"
 
