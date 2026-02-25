@@ -31,9 +31,9 @@ The system is based on the idea of microservices architecture and consists of:
 ---
 ## Repositories
 - Entrypoint for CVE project with infrastructure level (this one): https://github.com/dillsh/cve-project
-- Core service storing and managing vulnerabilities data: https://github.com/dillsh/cve-core/blob/develop/
-- CVE ingestion service: https://github.com/dillsh/cve-collector/blob/develop/
-- backend API contracts: https://github.com/dillsh/cve-gRPC/blob/develop
+- Core service storing and managing vulnerabilities data: https://github.com/dillsh/cve-core
+- CVE ingestion service: https://github.com/dillsh/cve-collector
+- backend API contracts: https://github.com/dillsh/cve-gRPC
 - backend service managing rules etc.—planning...
 - Web UI—planning...
 
@@ -72,8 +72,8 @@ docker-compose up -d
 or use Taskfile.yml to do the same
 
 ### 3. Go to the instructions for cve-core and cve-collector
-https://github.com/dillsh/cve-core/blob/develop/README.md <br>
-https://github.com/dillsh/cve-collector/blob/develop/README.md
+https://github.com/dillsh/cve-core/blob/main/README.md <br>
+https://github.com/dillsh/cve-collector/blob/main/README.md
 
 ---
 
