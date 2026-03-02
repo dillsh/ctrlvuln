@@ -8,15 +8,15 @@ An effective tool for keeping track of CVEs with the opportunity to check user t
 The main goal of the project is to provide a platform for CVE management and analysis.
 The system is based on the idea of microservices architecture and consists of:
 ```
-[ Frontend ]
+  [ cve-UI ]
       |
    REST / OpenAPI
       |
-[ Backend (Django) ]       ← User & Auth domain
+  [ vulnctl ]              ← User & Auth domain
       |
     gRPC 
       |
-[ cve-core ]               ← CVE domain  
+  [ cve-core ]             ← CVE domain  
       |
     gRPC
       ↑
@@ -25,8 +25,8 @@ The system is based on the idea of microservices architecture and consists of:
 
 - cve-core - service storing and managing vulnerabilities data - in progress...
 - cve-collector - data ingestion service - in progress...
-- cve-backend: user & admin domain - planning...
-- cve-frontend: Web UI - planning...
+- vulnctl: user & admin domain - in progress...
+- cve-UI: Web UI - planning...
 
 ---
 ## Repositories
@@ -34,7 +34,7 @@ The system is based on the idea of microservices architecture and consists of:
 - Core service storing and managing vulnerabilities data: https://github.com/dillsh/cve-core
 - CVE ingestion service: https://github.com/dillsh/cve-collector
 - backend API contracts: https://github.com/dillsh/cve-gRPC
-- backend service managing rules etc.—planning...
+- backend service managing rules etc: https://github.com/dillsh/vulnctl
 - Web UI—planning...
 
 ---
@@ -44,6 +44,7 @@ The system is based on the idea of microservices architecture and consists of:
 git clone https://github.com/dillsh/cve-project
 git clone https://github.com/dillsh/cve-core
 git clone https://github.com/dillsh/cve-collector
+git clone https://github.com/dillsh/vulnctl
 ```
 
 ### 2. Put them in one directory
@@ -52,6 +53,7 @@ workspace/
 ├── cve-project/
 ├── cve-core/
 └── cve-collector/
+└── vulnctl/
 ```
 
 ### 3. Set password for postgres
@@ -71,9 +73,10 @@ docker-compose up -d
 ```
 or use Taskfile.yml to do the same
 
-### 3. Go to the instructions for cve-core and cve-collector
+### 3. Go to the instructions for other services
 https://github.com/dillsh/cve-core/blob/main/README.md <br>
-https://github.com/dillsh/cve-collector/blob/main/README.md
+https://github.com/dillsh/cve-collector/blob/main/README.md <br>
+https://github.com/dillsh/vulnctl/blob/main/README.md
 
 ---
 
