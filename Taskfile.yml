@@ -16,3 +16,15 @@ tasks:
   ddv: # from docker-down-volume
     cmds:
       - docker-compose down -v
+
+  build:
+    desc: "Build all service images (including cli profile)"
+    cmds:
+      - docker-compose --profile cli build
+
+  db-backup:
+    desc: "Dump vulnerabilities DB to ./backups/vulnerabilities.sql"
+    cmds:
+      - mkdir -p backups
+      - docker exec cve-db pg_dump -U cve-user vulnerabilities > ./backups/vulnerabilities.sql
+      - echo "Saved to ./backups/vulnerabilities.sql"

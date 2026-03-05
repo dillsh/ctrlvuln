@@ -12,6 +12,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./scripts/init-user-db.sh:/docker-entrypoint-initdb.d/init-user-db.sh
+      - ./backups:/backups
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U cve-user"]
       interval: 5s
@@ -43,9 +44,115 @@ services:
     ports:
       - "8233:8080"
 
+  # --- Application services ---
+
+  cve-core:
+    build:
+      context: ../cve-core
+    container_name: cve-core
+    ports:
+      - "50051:50051"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      POSTGRES_USER: cve-user
+      POSTGRES_DB: vulnerabilities
+      GRPC_HOST: "[::]"
+      GRPC_PORT: 50051
+      LOG_LEVEL: INFO
+      ENVIRONMENT: development
+    secrets:
+      - postgres_password
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  cve-collector:
+    build:
+      context: ../cve-collector
+    container_name: cve-collector
+    ports:
+      - "50052:50052"
+    environment:
+      TEMPORAL_HOST: temporal
+      TEMPORAL_PORT: 7233
+      CORE_GRPC_HOST: cve-core
+      CORE_GRPC_PORT: 50051
+      CVELISTV5_LOCAL: /data/cvelistv5
+      GRPC_HOST: "[::]"
+      GRPC_PORT: 50052
+      LOG_LEVEL: INFO
+      ENVIRONMENT: development
+    volumes:
+      - cvelistv5_data:/data/cvelistv5
+    depends_on:
+      - temporal
+      - cve-core
+    restart: unless-stopped
+
+  vulnctl:
+    build:
+      context: ../vulnctl
+    container_name: vulnctl
+    environment:
+      TEMPORAL_HOST: temporal
+      TEMPORAL_PORT: 7233
+      COLLECTOR_GRPC_HOST: cve-collector
+      COLLECTOR_GRPC_PORT: 50052
+      CVE_CORE_GRPC_HOST: cve-core
+      CVE_CORE_GRPC_PORT: 50051
+      COLLECTOR_TASK_QUEUE: cve-collector
+    profiles:
+      - cli
+
+  # --- Observability ---
+
+  victorialogs:
+    image: victoriametrics/victoria-logs:latest
+    container_name: cve-victorialogs
+    ports:
+      - "9428:9428"
+    volumes:
+      - vl_data:/vlogs-data
+    restart: unless-stopped
+
+  vector:
+    image: timberio/vector:latest-alpine
+    container_name: cve-vector
+    command: ["--config", "/etc/vector/vector.toml"]
+    volumes:
+      - ./monitoring/vector/vector.toml:/etc/vector/vector.toml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - victorialogs
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: cve-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_INSTALL_PLUGINS=victoriametrics-logs-datasource
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/datasources:/etc/grafana/provisioning/datasources:ro
+    depends_on:
+      - victorialogs
+    restart: unless-stopped
+
 secrets:
   postgres_password:
     file: ./secrets/postgres_password.txt
 
 volumes:
   postgres_data:
+  cvelistv5_data:
+    external: true
+    name: cve-project_cvelistv5_data
+  vl_data:
+  grafana_data:
