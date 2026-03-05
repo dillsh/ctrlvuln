@@ -1,0 +1,16 @@
+scrape_configs:
+  - job_name: victoriametrics
+    static_configs:
+      - targets: ['victoriametrics:8428']
+
+  - job_name: victorialogs
+    static_configs:
+      - targets: ['victorialogs:9428']
+
+  - job_name: cve-core
+    static_configs:
+      - targets: ['cve-core:8000']
+
+  - job_name: cve-collector
+    static_configs:
+      - targets: ['cve-collector:8001']

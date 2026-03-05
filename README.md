@@ -119,12 +119,16 @@ docker-compose run --rm vulnctl collect --since 2024-01-01
 
 | Service | URL | Description |
 |---|---|---|
-| Grafana | http://localhost:3000 | Dashboards and log explorer (admin / admin) |
-| VictoriaLogs | http://localhost:9428 | Raw log storage |
+| Grafana | http://localhost:3000 | Dashboards, metrics and log explorer (admin / admin) |
+| VictoriaMetrics | http://localhost:8428 | Metrics storage (Prometheus-compatible) |
+| VictoriaLogs | http://localhost:9428 | Log storage |
 | Temporal UI | http://localhost:8233 | Workflow monitoring |
 
-Container logs from all services are collected by **Vector** and stored in **VictoriaLogs**.
-To explore logs: open Grafana → Explore → select datasource **VictoriaLogs**.
+**Logs:** Container stdout/stderr is collected by **Vector** and stored in **VictoriaLogs**.
+To explore: Grafana → Explore → datasource **VictoriaLogs**.
+
+**Metrics:** `cve-core` (`:8000/metrics`) and `cve-collector` (`:8001/metrics`) expose Prometheus metrics scraped by **VictoriaMetrics**.
+To explore: Grafana → Explore → datasource **VictoriaMetrics**, or http://localhost:8428/vmui.
 
 ---
 
