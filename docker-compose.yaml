@@ -70,6 +70,8 @@ services:
       postgres:
         condition: service_healthy
     restart: unless-stopped
+    env_file:
+      - ../cve-core/.env
 
   cve-collector:
     build:
@@ -96,6 +98,8 @@ services:
       - temporal
       - cve-core
     restart: unless-stopped
+    env_file:
+      - ../cve-collector/.env
 
   vulnctl:
     build:
@@ -111,6 +115,8 @@ services:
       COLLECTOR_TASK_QUEUE: cve-collector
     profiles:
       - cli
+    env_file:
+      - ../vulnctl/.env
 
   # --- Observability ---
 
