@@ -14,3 +14,7 @@ scrape_configs:
   - job_name: cve-collector
     static_configs:
       - targets: ['cve-collector:8001']
+
+  - job_name: cadvisor
+    static_configs:
+      - targets: ['cadvisor:8080']
