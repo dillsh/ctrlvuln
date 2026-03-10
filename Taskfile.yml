@@ -3,24 +3,24 @@ version: '3'
 tasks:
   du: # from docker-up
     cmds:
-      - docker-compose up -d
+      - docker compose up -d
 
   ds: # from docker-stop
     cmds:
-      - docker-compose stop
+      - docker compose stop
 
   dd: # from docker-down
     cmds:
-      - docker-compose down
+      - docker compose down
 
   ddv: # from docker-down-volume
     cmds:
-      - docker-compose down -v
+      - docker compose down -v
 
   build:
     desc: "Build all service images (including cli profile)"
     cmds:
-      - docker-compose --profile cli build
+      - docker compose --profile cli build
 
   db-backup:
     desc: "Dump vulnerabilities DB to ./backups/vulnerabilities.sql"
