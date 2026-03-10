@@ -156,15 +156,20 @@ services:
   grafana:
     image: grafana/grafana:latest
     container_name: cve-grafana
+    user: "0"
     ports:
       - "3000:3000"
     environment:
-      - GF_SECURITY_ADMIN_USER__FILE=/run/secrets/grafana_admin_user
-      - GF_SECURITY_ADMIN_PASSWORD__FILE=/run/secrets/grafana_admin_password
+      - GF_SECURITY_ADMIN_USER=admin
       - GF_USERS_ALLOW_SIGN_UP=false
       - GF_INSTALL_PLUGINS=victoriametrics-logs-datasource
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        export GF_SECURITY_ADMIN_PASSWORD=$(cat /run/secrets/grafana_admin_password)
+        exec /run.sh
     secrets:
-      - grafana_admin_user
       - grafana_admin_password
     volumes:
       - grafana_data:/var/lib/grafana
@@ -177,8 +182,6 @@ services:
 secrets:
   postgres_password:
     file: ./secrets/postgres_password.txt
-  grafana_admin_user:
-    file: ./secrets/grafana_admin_user.txt
   grafana_admin_password:
     file: ./secrets/grafana_admin_password.txt
 
