@@ -61,7 +61,7 @@ services:
       GRPC_HOST: "[::]"
       GRPC_PORT: 50051
       METRICS_PORT: 8000
-      API_KEY_ADMIN: ${API_KEY_ADMIN}
+      API_KEY_ADMIN: ${API_KEY_ADMIN:?API_KEY_ADMIN must be set in cve-project/.env}
       LOG_LEVEL: INFO
       ENVIRONMENT: development
     secrets:
@@ -89,7 +89,7 @@ services:
       GRPC_HOST: "[::]"
       GRPC_PORT: 50052
       METRICS_PORT: 8001
-      API_KEY_ADMIN: ${API_KEY_ADMIN}
+      API_KEY_ADMIN: ${API_KEY_ADMIN:?API_KEY_ADMIN must be set in cve-project/.env}
       LOG_LEVEL: INFO
       ENVIRONMENT: development
     volumes:
@@ -113,6 +113,7 @@ services:
       CVE_CORE_GRPC_HOST: cve-core
       CVE_CORE_GRPC_PORT: 50051
       COLLECTOR_TASK_QUEUE: cve-collector
+      API_KEY: ${API_KEY_ADMIN:-}
     profiles:
       - cli
     env_file:

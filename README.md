@@ -1,5 +1,7 @@
 # CVE Project
 
+In progress, please wait...
+
 An effective tool for keeping track of CVEs with the opportunity to check user technologies for vulnerabilities.
 The main goal of the project is to provide a platform for CVE management and analysis.
 
@@ -78,14 +80,24 @@ mkdir -p secrets
 echo "your-secure-password" > secrets/postgres_password.txt
 ```
 
-### 3. Build all service images
+### 3. Configure secrets and environment
+
+```bash
+# Grafana admin password
+echo "your-grafana-password" > secrets/grafana_admin_password.txt
+
+# API key for admin access (used by cve-core, cve-collector, vulnctl)
+echo "API_KEY_ADMIN=$(openssl rand -hex 32)" > .env
+```
+
+### 4. Build all service images
 
 ```bash
 task build
-# or: docker-compose --profile cli build
+# or: docker compose --profile cli build
 ```
 
-### 4. Seed the cvelistV5 volume (first time only)
+### 5. Seed the cvelistV5 volume (first time only)
 
 The collector stores the CVE git repository in a Docker volume so it survives container rebuilds.
 Copy your local cvelistV5 clone into the volume once:
@@ -98,19 +110,19 @@ docker run --rm \
   alpine sh -c "cp -r /src/. /dst/"
 ```
 
-### 5. Start the stack
+### 6. Start the stack
 
 ```bash
 task du
-# or: docker-compose up -d
+# or: docker compose up -d
 ```
 
 Alembic migrations on cve-core run automatically on start.
 
-### 6. Trigger a CVE collection
+### 7. Trigger a CVE collection
 
 ```bash
-docker-compose run --rm vulnctl collect --since 2024-01-01
+docker compose run --rm vulnctl collect --since 2024-01-01
 ```
 
 ---
@@ -119,7 +131,7 @@ docker-compose run --rm vulnctl collect --since 2024-01-01
 
 | Service | URL | Description |
 |---|---|---|
-| Grafana | http://localhost:3000 | Dashboards, metrics and log explorer (admin / admin) |
+| Grafana | http://localhost:3000 | Dashboards, metrics and log explorer (admin / password from `secrets/grafana_admin_password.txt`) |
 | VictoriaMetrics | http://localhost:8428 | Metrics storage (Prometheus-compatible) |
 | VictoriaLogs | http://localhost:9428 | Log storage |
 | Temporal UI | http://localhost:8233 | Workflow monitoring |
@@ -136,10 +148,10 @@ To explore: Grafana → Explore → datasource **VictoriaMetrics**, or http://lo
 
 | Task | Description |
 |---|---|
-| `task du` | `docker-compose up -d` |
-| `task ds` | `docker-compose stop` |
-| `task dd` | `docker-compose down` |
-| `task ddv` | `docker-compose down -v` (removes volumes) |
+| `task du` | `docker compose up -d` |
+| `task ds` | `docker compose stop` |
+| `task dd` | `docker compose down` |
+| `task ddv` | `docker compose down -v` (removes volumes) |
 | `task build` | Build all images including `cli` profile |
 | `task db-backup` | Dump `vulnerabilities` DB to `./backups/vulnerabilities.sql` |
 
@@ -150,7 +162,7 @@ To explore: Grafana → Explore → datasource **VictoriaMetrics**, or http://lo
 **Backup:**
 ```bash
 task db-backup
-# or: docker exec cve-db pg_dump -U cve-user vulnerabilities > ./backups/vulnerabilities.sql
+# or: docker compose exec postgres pg_dump -U cve-user vulnerabilities > ./backups/vulnerabilities.sql
 ```
 
 **Restore** happens automatically on first start if `./backups/vulnerabilities.sql` exists.
