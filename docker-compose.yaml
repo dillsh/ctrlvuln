@@ -104,6 +104,8 @@ services:
   vulnctl:
     build:
       context: ../vulnctl
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
     container_name: vulnctl
     environment:
       TEMPORAL_HOST: temporal
