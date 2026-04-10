@@ -148,7 +148,7 @@ services:
       - ./monitoring/victoriametrics/prometheus.yml:/etc/victoriametrics/prometheus.yml:ro
     command:
       - "-promscrape.config=/etc/victoriametrics/prometheus.yml"
-      - "-retentionPeriod=1"
+      - "-retentionPeriod=1" # 1 month
     restart: unless-stopped
 
   victorialogs:
@@ -158,6 +158,8 @@ services:
       - "9428:9428"
     volumes:
       - vl_data:/vlogs-data
+    command:
+      - "-retentionPeriod=30d"
     restart: unless-stopped
 
   vector:
