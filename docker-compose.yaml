@@ -25,6 +25,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
+      TEMPORAL_RETENTION: 240h
       DB: postgres12
       DB_PORT: 5432
       POSTGRES_USER: cve-user
@@ -62,11 +63,11 @@ services:
       GRPC_HOST: "[::]"
       GRPC_PORT: 50051
       METRICS_PORT: 8000
-      API_KEY_ADMIN: ${API_KEY_ADMIN:?API_KEY_ADMIN must be set in cve-project/.env}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       ENVIRONMENT: development
     secrets:
       - postgres_password
+      - api_key_admin
     depends_on:
       postgres:
         condition: service_healthy
@@ -92,13 +93,15 @@ services:
       GRPC_HOST: "[::]"
       GRPC_PORT: 50052
       METRICS_PORT: 8001
-      API_KEY_ADMIN: ${API_KEY_ADMIN:?API_KEY_ADMIN must be set in cve-project/.env}
-      NVD_API_KEY: ${NVD_API_KEY:-}
       AI_AGENT: ${CPE_ENRICHMENT_ENABLED}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       CPE_ENRICHMENT_MODEL: ${CPE_ENRICHMENT_MODEL:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       ENVIRONMENT: development
+      COLLECT_AND_REGISTER_TIMEOUT_MINUTES: ${COLLECT_AND_REGISTER_TIMEOUT_MINUTES:-}
+    secrets:
+      - api_key_admin
+      - anthropic_api_key
+      - nvd_api_key
     volumes:
       - cvelistv5_data:/data/cvelistv5
       - ${PIPELINE_DEBUG_HOST_DIR:-./pipeline_debug}:/data/pipeline_debug
@@ -115,6 +118,7 @@ services:
       args:
         APP_VERSION: ${APP_VERSION:-dev}
     container_name: vulnctl
+    entrypoint: ["/bin/sh", "-c", "export API_KEY=$(cat /run/secrets/api_key_admin) && exec uv run python -m src.cli.main \"$@\"", "--"]
     environment:
       TEMPORAL_HOST: temporal
       TEMPORAL_PORT: 7233
@@ -125,7 +129,8 @@ services:
       CVE_CORE_HTTP_HOST: cve-core
       CVE_CORE_HTTP_PORT: 8080
       COLLECTOR_TASK_QUEUE: cve-collector
-      API_KEY: ${API_KEY_ADMIN:-}
+    secrets:
+      - api_key_admin
     profiles:
       - cli
     env_file:
@@ -209,6 +214,12 @@ secrets:
     file: ./secrets/postgres_password.txt
   grafana_admin_password:
     file: ./secrets/grafana_admin_password.txt
+  api_key_admin:
+    file: ./secrets/api_key_admin.txt
+  anthropic_api_key:
+    file: ./secrets/anthropic_api_key.txt
+  nvd_api_key:
+    file: ./secrets/nvd_api_key.txt
 
 volumes:
   postgres_data:
