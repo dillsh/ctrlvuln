@@ -2,3 +2,5 @@
 secrets/
 .claude/
 .env
+pipeline_debug/*
+!pipeline_debug/.gitkeep
