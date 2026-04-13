@@ -12,34 +12,32 @@ The main goal of the project is to provide a platform for CVE management and ana
 The system is based on a microservices architecture:
 
 ```
-  [ cve-UI ]
+  [ vulnctl ]                        ← user CLI (query, last N days)
       |
-   REST / OpenAPI
+    gRPC / REST
       |
-  [ vulnctl ]              ← CLI client & user domain
-      |
-    gRPC
-      |
-  [ cve-core ]             ← CVE storage domain
+  [ cve-core ]                       ← CVE storage domain
       |
     gRPC
       ↑
-[ cve-collector ]          ← Ingestion domain (Temporal-based)
+[ cve-collector (private) ]          ← Ingestion domain (Temporal-based)
+      ↑
+[ collector-cli (private) ]          ← admin CLI (collect-ids, …)
 ```
 
+- **vulnctl** — user CLI for querying CVEs
 - **cve-core** — stores and manages CVE records in PostgreSQL
-- **cve-collector** — collects CVE data from cvelistV5, orchestrated by Temporal
-- **vulnctl** — CLI client for triggering collection and querying CVEs
-- **cve-UI** — Web UI (planning)
+- **cve-collector** (private) — collects and handles CVE data from official vulnerabilities sources, orchestrated by Temporal
+- **collector-cli** (private) — admin CLI for one-off operations (same image as cve-collector, `cli` profile)
 
 ---
 
 ## Repositories
 
 - Infrastructure & orchestration (this one): https://github.com/dillsh/cve-project
-- Core service: https://github.com/dillsh/cve-core
-- Collector service: https://github.com/dillsh/cve-collector
 - CLI client: https://github.com/dillsh/vulnctl
+- Core service: https://github.com/dillsh/cve-core
+- Collector service (private): https://github.com/dillsh/cve-collector
 - gRPC API contracts: https://github.com/dillsh/cve-gRPC
 
 ---
@@ -48,7 +46,6 @@ The system is based on a microservices architecture:
 
 - Docker & Docker Compose
 - [Task](https://taskfile.dev) (optional, for shortcut commands)
-- A local clone of [cvelistV5](https://github.com/CVEProject/cvelistV5) (for the first-time volume seed)
 
 ---
 
@@ -58,19 +55,27 @@ The system is based on a microservices architecture:
 
 ```bash
 git clone https://github.com/dillsh/cve-project
-git clone https://github.com/dillsh/cve-core
-git clone https://github.com/dillsh/cve-collector
 git clone https://github.com/dillsh/vulnctl
+git clone https://github.com/dillsh/cve-core
+git clone https://github.com/dillsh/cve-gRPC
+git clone https://github.com/dillsh/ci-cd-templates
 ```
 
 Expected layout:
 ```
 workspace/
 ├── cve-project/
+├── vulnctl/
 ├── cve-core/
-├── cve-collector/
-└── vulnctl/
+├── cve-collector*/
+├── cve-gRPC/
+└── ci-cd-templates/
 ```
+
+> **Note:** The collector service (`cve-collector`) is a private repository.
+> The ingestion layer is intentionally decoupled — the public gRPC contract
+> ([cve-gRPC](https://github.com/dillsh/cve-gRPC)) defines everything
+> `cve-core` expects from a collector, so you can bring your own implementation.
 
 ### 2. Set the PostgreSQL password
 
@@ -82,12 +87,31 @@ echo "your-secure-password" > secrets/postgres_password.txt
 
 ### 3. Configure secrets and environment
 
+All sensitive values are passed to containers via Docker secrets files in `secrets/`.
+
 ```bash
 # Grafana admin password
 echo "your-grafana-password" > secrets/grafana_admin_password.txt
 
-# API key for admin access (used by cve-core, cve-collector, vulnctl)
-echo "API_KEY_ADMIN=$(openssl rand -hex 32)" > .env
+# Admin API key — used by cve-core (auth), cve-collector (outgoing calls), vulnctl
+echo "$(openssl rand -hex 32)" > secrets/api_key_admin.txt
+
+# Anthropic API key — only if you use the private collector with AI_AGENT=true
+# echo "sk-ant-..." > secrets/anthropic_api_key.txt
+
+# NVD API key (optional, improves sync speed) — only if you use the private collector
+# echo "your-nvd-key" > secrets/nvd_api_key.txt
+```
+
+Environment variables (non-secret) go in `.env`:
+
+```bash
+# Log level: DEBUG / DEBUG_QUIET / INFO / WARNING / ERROR
+LOG_LEVEL=INFO
+
+# Enable AI-powered CPE enrichment (requires anthropic_api_key.txt)
+CPE_ENRICHMENT_ENABLED=false
+CPE_ENRICHMENT_MODEL=claude-haiku-4-5-20251001
 ```
 
 ### 4. Build all service images
@@ -100,12 +124,20 @@ task build
 ### 5. Seed the cvelistV5 volume (first time only)
 
 The collector stores the CVE git repository in a Docker volume so it survives container rebuilds.
-Copy your local cvelistV5 clone into the volume once:
+If you don't have a local clone yet:
+
+```bash
+git clone https://github.com/CVEProject/cvelistV5 /path/to/cvelistV5
+```
+
+> This is a large repository (~3 GB). The initial clone may take several minutes.
+
+Then copy it into the Docker volume once:
 
 ```bash
 docker volume create cve-project_cvelistv5_data
 docker run --rm \
-  -v /path/to/your/cvelistV5:/src:ro \
+  -v /path/to/cvelistV5:/src:ro \
   -v cve-project_cvelistv5_data:/dst \
   alpine sh -c "cp -r /src/. /dst/"
 ```
@@ -119,11 +151,25 @@ task du
 
 Alembic migrations on cve-core run automatically on start.
 
-### 7. Trigger a CVE collection
+### 7. Query CVEs
 
 ```bash
-docker compose run --rm vulnctl collect --since 2024-01-01
+# Show CVEs from the last 24 hours (no API key required)
+docker compose run --rm vulnctl cve last
+
+# Show CVEs from the last 3 days, save to file
+docker compose run --rm vulnctl cve last --days 3 --output cves.json
 ```
+
+Admin operations (require access to the private collector repository):
+
+```bash
+# Collect specific CVEs by ID
+docker compose run --rm collector-cli collect-ids CVE-2024-1234 CVE-2024-5678
+```
+
+Result files from `collect-ids` are written to `./storage/results/` on the host.
+Override the path with `RESULTS_HOST_DIR=/your/path` in `.env`.
 
 ---
 
