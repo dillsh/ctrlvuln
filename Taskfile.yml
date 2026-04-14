@@ -22,6 +22,11 @@ tasks:
     cmds:
       - docker compose --profile cli build
 
+  cli:
+    desc: "Run a collector-cli command inside the worker container (e.g. task cli -- collect-ids CVE-2024-1234)"
+    cmds:
+      - docker compose exec cve-collector uv run python -m src.cli {{.CLI_ARGS}}
+
   deploy:
     desc: "Pull all repos, rebuild images, restart services"
     vars:

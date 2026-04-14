@@ -21,14 +21,11 @@ The system is based on a microservices architecture:
     gRPC
       ↑
 [ cve-collector (private) ]          ← Ingestion domain (Temporal-based)
-      ↑
-[ collector-cli (private) ]          ← admin CLI (collect-ids, …)
 ```
 
 - **vulnctl** — user CLI for querying CVEs
 - **cve-core** — stores and manages CVE records in PostgreSQL
-- **cve-collector** (private) — collects and handles CVE data from official vulnerabilities sources, orchestrated by Temporal
-- **collector-cli** (private) — admin CLI for one-off operations (same image as cve-collector, `cli` profile)
+- **cve-collector** (private) — collects and handles CVE data from official vulnerabilities sources, orchestrated by Temporal; includes admin CLI (`src.cli`) reachable via `docker compose exec`
 
 ---
 
@@ -165,7 +162,8 @@ Admin operations (require access to the private collector repository):
 
 ```bash
 # Collect specific CVEs by ID
-docker compose run --rm collector-cli collect-ids CVE-2024-1234 CVE-2024-5678
+task cli -- collect-ids CVE-2024-1234 CVE-2024-5678
+# or: docker compose exec cve-collector uv run python -m src.cli collect-ids CVE-2024-1234 CVE-2024-5678
 ```
 
 Result files from `collect-ids` are written to `./storage/results/` on the host.
@@ -198,7 +196,8 @@ To explore: Grafana → Explore → datasource **VictoriaMetrics**, or http://lo
 | `task ds` | `docker compose stop` |
 | `task dd` | `docker compose down` |
 | `task ddv` | `docker compose down -v` (removes volumes) |
-| `task build` | Build all images including `cli` profile |
+| `task build` | Build all images (includes `vulnctl` via `cli` profile) |
+| `task cli -- <cmd>` | Run admin CLI inside the running `cve-collector` container |
 | `task db-backup` | Dump `vulnerabilities` DB to `./backups/vulnerabilities.sql` |
 
 ---

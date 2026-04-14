@@ -98,6 +98,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       ENVIRONMENT: development
       COLLECT_AND_REGISTER_TIMEOUT_MINUTES: ${COLLECT_AND_REGISTER_TIMEOUT_MINUTES:-}
+      RESULTS_DIR: /data/results
     secrets:
       - api_key_admin
       - anthropic_api_key
@@ -105,35 +106,11 @@ services:
     volumes:
       - cvelistv5_data:/data/cvelistv5
       - ${PIPELINE_DEBUG_HOST_DIR:-./pipeline_debug}:/data/pipeline_debug
+      - ${RESULTS_HOST_DIR:-./storage/results}:/data/results
     depends_on:
       - temporal
       - cve-core
     restart: unless-stopped
-    env_file:
-      - ../cve-collector/.env
-
-  collector-cli:
-    build:
-      context: ../cve-collector
-    entrypoint: ["uv", "run", "python", "-m", "src.cli"]
-    environment:
-      TEMPORAL_HOST: temporal
-      TEMPORAL_PORT: 7233
-      CORE_GRPC_HOST: cve-core
-      CORE_GRPC_PORT: 50051
-      CVELISTV5_LOCAL: /data/cvelistv5
-      RESULTS_DIR: /data/results
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      ENVIRONMENT: development
-    secrets:
-      - api_key_admin
-      - anthropic_api_key
-      - nvd_api_key
-    volumes:
-      - cvelistv5_data:/data/cvelistv5
-      - ${RESULTS_HOST_DIR:-./storage/results}:/data/results
-    profiles:
-      - cli
     env_file:
       - ../cve-collector/.env
 
