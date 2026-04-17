@@ -93,16 +93,23 @@ services:
       GRPC_HOST: "[::]"
       GRPC_PORT: 50052
       METRICS_PORT: 8001
-      AI_AGENT: ${CPE_ENRICHMENT_ENABLED}
-      CPE_ENRICHMENT_MODEL: ${CPE_ENRICHMENT_MODEL:-}
+      AI_AGENT: ${AI_AGENT:-false}
+      AI_MODEL: ${AI_MODEL:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       ENVIRONMENT: development
       COLLECT_AND_REGISTER_TIMEOUT_MINUTES: ${COLLECT_AND_REGISTER_TIMEOUT_MINUTES:-}
       RESULTS_DIR: /data/results
+      NOTIFY_EMAIL_ENABLED: ${NOTIFY_EMAIL_ENABLED:-false}
+      NOTIFY_EMAIL_SMTP_HOST: ${NOTIFY_EMAIL_SMTP_HOST:-}
+      NOTIFY_EMAIL_SMTP_PORT: ${NOTIFY_EMAIL_SMTP_PORT:-587}
+      NOTIFY_EMAIL_SMTP_USER: ${NOTIFY_EMAIL_SMTP_USER:-}
+      NOTIFY_EMAIL_FROM: ${NOTIFY_EMAIL_FROM:-}
+      NOTIFY_EMAIL_TO: ${NOTIFY_EMAIL_TO:-}
     secrets:
       - api_key_admin
       - anthropic_api_key
       - nvd_api_key
+      - notify_email_smtp_password
     volumes:
       - cvelistv5_data:/data/cvelistv5
       - ${PIPELINE_DEBUG_HOST_DIR:-./pipeline_debug}:/data/pipeline_debug
@@ -224,6 +231,8 @@ secrets:
     file: ./secrets/anthropic_api_key.txt
   nvd_api_key:
     file: ./secrets/nvd_api_key.txt
+  notify_email_smtp_password:
+    file: ./secrets/notify_email_smtp_password.txt
 
 volumes:
   postgres_data:
