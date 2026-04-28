@@ -107,7 +107,7 @@ Environment variables (non-secret) go in `.env`:
 LOG_LEVEL=INFO
 
 # Enable AI-powered CPE enrichment (requires anthropic_api_key.txt)
-CPE_ENRICHMENT_ENABLED=false
+AI_AGENT=false
 CPE_ENRICHMENT_MODEL=claude-haiku-4-5-20251001
 ```
 

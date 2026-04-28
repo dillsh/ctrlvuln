@@ -56,15 +56,28 @@ services:
       - "8000:8000"
       - "8080:8080"
     environment:
+      # Database
       DB_HOST: postgres
       DB_PORT: 5432
       POSTGRES_USER: cve-user
       POSTGRES_DB: vulnerabilities
+      DB_ECHO: ${DB_ECHO:-false}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
+      DB_POOL_TIMEOUT: ${DB_POOL_TIMEOUT:-30}
+      DB_POOL_RECYCLE: ${DB_POOL_RECYCLE:-3600}
+      # gRPC server
       GRPC_HOST: "[::]"
       GRPC_PORT: 50051
+      GRPC_MAX_WORKERS: ${GRPC_MAX_WORKERS:-10}
+      # REST API
+      REST_PORT: 8080
+      RATE_LIMIT: ${RATE_LIMIT:-60/minute}
+      # Metrics
       METRICS_PORT: 8000
+      # General
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      ENVIRONMENT: development
+      ENVIRONMENT: ${ENVIRONMENT:-development}
     secrets:
       - postgres_password
       - api_key_admin
@@ -72,8 +85,6 @@ services:
       postgres:
         condition: service_healthy
     restart: unless-stopped
-    env_file:
-      - ../cve-core/.env
 
   cve-collector:
     build:
@@ -83,30 +94,51 @@ services:
       - "50052:50052"
       - "8001:8001"
     environment:
+      # Temporal
       TEMPORAL_HOST: temporal
       TEMPORAL_PORT: 7233
+      TEMPORAL_NAMESPACE: default
+      TASK_QUEUE: ${TASK_QUEUE:-cve-collector}
+      CONNECT_ATTEMPTS: ${CONNECT_ATTEMPTS:-30}
+      CONNECT_RETRY_DELAY: ${CONNECT_RETRY_DELAY:-30}
+      MAX_EXECUTION_TIME: ${MAX_EXECUTION_TIME:-30}
+      MAX_CONCURRENT_ACTIVITIES: ${MAX_CONCURRENT_ACTIVITIES:-5}
+      SCAN_HEARTBEAT_TIMEOUT: ${SCAN_HEARTBEAT_TIMEOUT:-0}
+      SCAN_ACTIVITY_RETRIES: ${SCAN_ACTIVITY_RETRIES:-1}
+      # cve-core
       CORE_GRPC_HOST: cve-core
       CORE_GRPC_PORT: 50051
       CORE_REST_HOST: cve-core
       CORE_REST_PORT: 8080
-      CVELISTV5_LOCAL: /data/cvelistv5
+      # This service gRPC
       GRPC_HOST: "[::]"
       GRPC_PORT: 50052
-      METRICS_PORT: 8001
-      AI_AGENT: ${AI_AGENT:-false}
-      AI_MODEL: ${AI_MODEL:-}
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      ENVIRONMENT: development
-      COLLECT_AND_REGISTER_TIMEOUT_MINUTES: ${COLLECT_AND_REGISTER_TIMEOUT_MINUTES:-}
-      WORKER_GRACEFUL_SHUTDOWN_TIMEOUT: ${WORKER_GRACEFUL_SHUTDOWN_TIMEOUT:-}
+      GRPC_MAX_WORKERS: ${GRPC_MAX_WORKERS:-10}
       GRPC_GRACEFUL_SHUTDOWN_TIMEOUT: ${GRPC_GRACEFUL_SHUTDOWN_TIMEOUT:-}
+      METRICS_PORT: 8001
+      # Collection
+      CVELISTV5_LOCAL: /data/cvelistv5
+      CVELISTV5_REPO_URL: https://github.com/CVEProject/cvelistV5
+      SOURCES: ${SOURCES:-["github"]}
+      CHUNK_SIZE: ${CHUNK_SIZE:-500}
+      COLLECT_AND_REGISTER_TIMEOUT_MINUTES: ${COLLECT_AND_REGISTER_TIMEOUT_MINUTES:-}
+      CPE_SYNC_TIMEOUT_MINUTES: ${CPE_SYNC_TIMEOUT_MINUTES:-}
+      WORKER_GRACEFUL_SHUTDOWN_TIMEOUT: ${WORKER_GRACEFUL_SHUTDOWN_TIMEOUT:-}
       RESULTS_DIR: /data/results
+      PIPELINE_DEBUG_DIR: ${PIPELINE_DEBUG_DIR:-}
+      # AI
+      AI_AGENT: ${AI_AGENT:-false}
+      CPE_ENRICHMENT_MODEL: ${CPE_ENRICHMENT_MODEL:-}
+      # Notifications
       NOTIFY_EMAIL_ENABLED: ${NOTIFY_EMAIL_ENABLED:-false}
       NOTIFY_EMAIL_SMTP_HOST: ${NOTIFY_EMAIL_SMTP_HOST:-}
       NOTIFY_EMAIL_SMTP_PORT: ${NOTIFY_EMAIL_SMTP_PORT:-587}
       NOTIFY_EMAIL_SMTP_USER: ${NOTIFY_EMAIL_SMTP_USER:-}
       NOTIFY_EMAIL_FROM: ${NOTIFY_EMAIL_FROM:-}
       NOTIFY_EMAIL_TO: ${NOTIFY_EMAIL_TO:-}
+      # General
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
     secrets:
       - api_key_admin
       - anthropic_api_key
@@ -120,8 +152,6 @@ services:
       - temporal
       - cve-core
     restart: unless-stopped
-    env_file:
-      - ../cve-collector/.env
 
   vulnctl:
     build:
@@ -133,10 +163,10 @@ services:
     environment:
       CVE_CORE_HTTP_HOST: cve-core
       CVE_CORE_HTTP_PORT: 8080
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
     profiles:
       - cli
-    env_file:
-      - ../vulnctl/.env
 
   # --- Observability ---
 
