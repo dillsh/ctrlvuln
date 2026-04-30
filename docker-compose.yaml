@@ -130,11 +130,9 @@ services:
       AI_AGENT: ${AI_AGENT:-false}
       AI_PROVIDER: ${AI_PROVIDER:-anthropic}
       AI_MODEL: ${AI_MODEL:-}
-      AI_API_KEY: ${AI_API_KEY:-}
       AI_BASE_URL: ${AI_BASE_URL:-}
       AI_FALLBACK_PROVIDER: ${AI_FALLBACK_PROVIDER:-}
       AI_FALLBACK_MODEL: ${AI_FALLBACK_MODEL:-}
-      AI_FALLBACK_API_KEY: ${AI_FALLBACK_API_KEY:-}
       AI_FALLBACK_BASE_URL: ${AI_FALLBACK_BASE_URL:-}
       AI_RATE_LIMIT_COOLDOWN: ${AI_RATE_LIMIT_COOLDOWN:-60}
       # Notifications
@@ -149,7 +147,8 @@ services:
       ENVIRONMENT: ${ENVIRONMENT:-development}
     secrets:
       - api_key_admin
-      - anthropic_api_key
+      - ai_api_key
+      - ai_fallback_api_key
       - nvd_api_key
       - notify_email_smtp_password
     volumes:
@@ -258,8 +257,10 @@ secrets:
     file: ./secrets/grafana_admin_password.txt
   api_key_admin:
     file: ./secrets/api_key_admin.txt
-  anthropic_api_key:
-    file: ./secrets/anthropic_api_key.txt
+  ai_api_key:
+    file: ./secrets/ai_api_key.txt
+  ai_fallback_api_key:
+    file: ./secrets/ai_fallback_api_key.txt
   nvd_api_key:
     file: ./secrets/nvd_api_key.txt
   notify_email_smtp_password:

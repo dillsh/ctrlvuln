@@ -93,8 +93,12 @@ echo "your-grafana-password" > secrets/grafana_admin_password.txt
 # Admin API key — used by cve-core (auth), cve-collector (outgoing calls), vulnctl
 echo "$(openssl rand -hex 32)" > secrets/api_key_admin.txt
 
-# Anthropic API key — only if you use the private collector with AI_AGENT=true
-# echo "sk-ant-..." > secrets/anthropic_api_key.txt
+# Primary AI provider API key — required when AI_AGENT=true
+# echo "sk-ant-..." > secrets/ai_api_key.txt          # Anthropic
+# echo "gsk_..."   > secrets/ai_api_key.txt          # Groq / Together.ai
+
+# Fallback AI provider API key — required when AI_FALLBACK_PROVIDER is set
+# echo "sk-ant-..." > secrets/ai_fallback_api_key.txt
 
 # NVD API key (optional, improves sync speed) — only if you use the private collector
 # echo "your-nvd-key" > secrets/nvd_api_key.txt
@@ -106,29 +110,41 @@ Environment variables (non-secret) go in `.env` (copy from `.env.sample`):
 cp .env.sample .env
 ```
 
-Key variables:
+**General**
 
 | Variable | Default | Description |
 |---|---|---|
 | `LOG_LEVEL` | `INFO` | `DEBUG` / `DEBUG_QUIET` / `INFO` / `WARNING` / `ERROR` |
+
+**AI agents — primary provider**
+
+| Variable | Default | Description |
+|---|---|---|
 | `AI_AGENT` | `false` | Enable AI-powered enrichment agents |
-| `AI_PROVIDER` | `anthropic` | Primary provider: `anthropic` or `openai_compat` (Groq, Together.ai, Ollama) |
-| `AI_MODEL` | — | Model ID for primary provider, e.g. `claude-haiku-4-5-20251001` or `llama-3.3-70b-versatile` |
-| `AI_API_KEY` | — | API key for `openai_compat` primary provider (Groq / Together.ai key) |
-| `AI_BASE_URL` | — | Base URL for `openai_compat` primary provider, e.g. `https://api.groq.com/openai/v1` |
-| `AI_FALLBACK_PROVIDER` | — | Fallback provider: `anthropic` or `openai_compat`. Empty = no fallback |
-| `AI_FALLBACK_MODEL` | — | Model ID for fallback provider |
-| `AI_FALLBACK_API_KEY` | — | API key for `openai_compat` fallback provider |
-| `AI_FALLBACK_BASE_URL` | — | Base URL for `openai_compat` fallback provider |
-| `AI_RATE_LIMIT_COOLDOWN` | `60` | Seconds to use fallback after primary hits rate limit before retrying primary |
+| `AI_PROVIDER` | `anthropic` | `anthropic` or `openai_compat` (Groq, Together.ai, Ollama) |
+| `AI_MODEL` | — | Model ID, e.g. `claude-haiku-4-5-20251001` or `llama-3.3-70b-versatile` |
+| `AI_API_KEY` | — | API key — put in `secrets/ai_api_key.txt` |
+| `AI_BASE_URL` | — | Provider endpoint — required when `AI_PROVIDER=openai_compat` |
 
-**Anthropic (default):** set `AI_PROVIDER=anthropic`, put key in `secrets/anthropic_api_key.txt`.
+Examples:
+- **Anthropic:** `AI_PROVIDER=anthropic`, `AI_MODEL=claude-haiku-4-5-20251001`, key in `secrets/ai_api_key.txt`
+- **Groq:** `AI_PROVIDER=openai_compat`, `AI_MODEL=llama-3.3-70b-versatile`, `AI_BASE_URL=https://api.groq.com/openai/v1`, key in `secrets/ai_api_key.txt`
 
-**Groq / Together.ai:** set `AI_PROVIDER=openai_compat`, `AI_API_KEY=<key>`, `AI_BASE_URL=<url>` in `.env`. The `secrets/anthropic_api_key.txt` file must still exist (can be empty) because Docker mounts it unconditionally.
+**AI agents — fallback provider** _(optional)_
 
-**Fallback provider (optional):** set `AI_FALLBACK_PROVIDER` and its corresponding variables. Two failure modes are handled differently:
-- **Rate limit** (sticky): all queries switch to the fallback for `AI_RATE_LIMIT_COOLDOWN` seconds, then primary is retried.
-- **Transient error** (non-sticky): only the failing query is retried on the fallback; the next query goes back to primary.
+Used when the primary provider hits a rate limit or returns a transient error.
+
+| Variable | Default | Description |
+|---|---|---|
+| `AI_FALLBACK_PROVIDER` | — | `anthropic` or `openai_compat`. Empty = no fallback |
+| `AI_FALLBACK_MODEL` | — | Model ID for the fallback provider |
+| `AI_FALLBACK_API_KEY` | — | API key — put in `secrets/ai_fallback_api_key.txt` |
+| `AI_FALLBACK_BASE_URL` | — | Provider endpoint — required when `AI_FALLBACK_PROVIDER=openai_compat` |
+| `AI_RATE_LIMIT_COOLDOWN` | `60` | Seconds before retrying primary after a rate-limit switch |
+
+Failure modes:
+- **Rate limit** (sticky): all queries switch to fallback for `AI_RATE_LIMIT_COOLDOWN` seconds, then primary is retried.
+- **Transient error** (non-sticky): only the failing query retries on fallback; the next query goes back to primary.
 
 ### 4. Build all service images
 
