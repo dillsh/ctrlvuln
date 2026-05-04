@@ -184,7 +184,23 @@ task du
 
 Alembic migrations on cve-core run automatically on start.
 
-### 7. Query CVEs
+### 7. Seed synonym groups (first time only)
+
+After the first migration, populate vendor and product synonym groups from the existing CPE dictionary:
+
+```bash
+grpcurl -plaintext \
+  -import-path ../cve-gRPC \
+  -proto cve/v1/synonym_service.proto \
+  -H "x-api-key: $(cat secrets/api_key_admin.txt)" \
+  -d '{}' \
+  localhost:50051 cve.v1.SynonymService/SeedSynonymGroupsFromCPE
+```
+
+> This is a one-time full-table seed (~23K vendor groups, ~145K product groups for the full NVD dictionary).
+> Subsequent incremental syncs are handled automatically by the Kafka → Temporal pipeline.
+
+### 9. Query CVEs
 
 ```bash
 # Show CVEs from the last 24 hours (no API key required)
@@ -215,6 +231,7 @@ Override the path with `RESULTS_HOST_DIR=/your/path` in `.env`.
 | VictoriaMetrics | http://localhost:8428 | Metrics storage (Prometheus-compatible) |
 | VictoriaLogs | http://localhost:9428 | Log storage |
 | Temporal UI | http://localhost:8233 | Workflow monitoring |
+| Kafka UI | http://localhost:9093 | Kafka topic and message browser |
 
 **Logs:** Container stdout/stderr is collected by **Vector** and stored in **VictoriaLogs**.
 To explore: Grafana → Explore → datasource **VictoriaLogs**.
