@@ -141,6 +141,7 @@ Used when the primary provider hits a rate limit or returns a transient error.
 | `AI_FALLBACK_API_KEY` | — | API key — put in `secrets/ai_fallback_api_key.txt` |
 | `AI_FALLBACK_BASE_URL` | — | Provider endpoint — required when `AI_FALLBACK_PROVIDER=openai_compat` |
 | `AI_RATE_LIMIT_COOLDOWN` | `60` | Seconds before retrying primary after a rate-limit switch |
+| `AI_REQUEST_DELAY` | `0` | Seconds to sleep before each request (Groq free tier: try `1`–`2`) |
 
 Failure modes:
 - **Rate limit** (sticky): all queries switch to fallback for `AI_RATE_LIMIT_COOLDOWN` seconds, then primary is retried.
