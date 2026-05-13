@@ -104,10 +104,10 @@ echo "$(openssl rand -hex 32)" > secrets/api_key_admin.txt
 # echo "your-nvd-key" > secrets/nvd_api_key.txt
 ```
 
-Environment variables (non-secret) go in `.env` (copy from `.env.sample`):
+Environment variables (non-secret) go in `.env` (copy from `env.sample`):
 
 ```bash
-cp .env.sample .env
+cp env.sample .env
 ```
 
 **General**
@@ -115,6 +115,57 @@ cp .env.sample .env
 | Variable | Default | Description |
 |---|---|---|
 | `LOG_LEVEL` | `INFO` | `DEBUG` / `DEBUG_QUIET` / `INFO` / `WARNING` / `ERROR` |
+| `ENVIRONMENT` | `development` | `development` / `staging` / `production` |
+
+**Temporal**
+
+| Variable | Default | Description |
+|---|---|---|
+| `TASK_QUEUE` | `cve-collector` | Temporal task queue name |
+| `CONNECT_ATTEMPTS` | `30` | Connection retries to Temporal on startup |
+| `CONNECT_RETRY_DELAY` | `30` | Delay (seconds) between connection retries |
+| `MAX_EXECUTION_TIME` | `30` | Max workflow execution time (minutes) |
+| `MAX_CONCURRENT_ACTIVITIES` | `5` | Max activities running concurrently |
+| `SCAN_HEARTBEAT_TIMEOUT` | `0` | Activity heartbeat timeout in seconds (`0` = disabled) |
+| `SCAN_ACTIVITY_RETRIES` | `1` | Max retries for collection activities |
+| `WORKER_GRACEFUL_SHUTDOWN_TIMEOUT` | `60` | Seconds to wait for in-flight activities on shutdown |
+
+**cve-collector gRPC server**
+
+| Variable | Default | Description |
+|---|---|---|
+| `GRPC_MAX_WORKERS` | `10` | Thread pool size for the collector's own gRPC server |
+| `GRPC_GRACEFUL_SHUTDOWN_TIMEOUT` | `10` | Seconds to wait for in-flight gRPC calls on shutdown |
+
+**CVE collection**
+
+| Variable | Default | Description |
+|---|---|---|
+| `SOURCES` | `["github"]` | CVE data sources to collect from |
+| `CHUNK_SIZE` | `500` | CVEs sent to cve-core per gRPC call |
+| `COLLECT_AND_REGISTER_TIMEOUT_MINUTES` | `60` | Max duration of a collection activity (minutes) |
+| `CPE_SYNC_TIMEOUT_MINUTES` | `360` | Max duration of a CPE dictionary sync activity (minutes) |
+
+**Pipeline debug & storage paths** _(host-side volume mounts)_
+
+| Variable | Default | Description |
+|---|---|---|
+| `PIPELINE_DEBUG_DIR` | _(empty)_ | Path **inside the container** where JSON stage snapshots are written. Must match the mount target below. Leave empty to disable. |
+| `PIPELINE_DEBUG_HOST_DIR` | `./pipeline_debug` | Host path mounted at `/data/pipeline_debug` inside the container |
+| `RESULTS_HOST_DIR` | `./storage/results` | Host path for `collect-ids` per-CVE result files |
+| `SEEDS_HOST_DIR` | `./storage/seeds` | Host path for seed files passed to CLI commands |
+
+**Email notifications** _(optional — alert when CVEs with unresolved CPEs are detected)_
+
+| Variable | Default | Description |
+|---|---|---|
+| `NOTIFY_EMAIL_ENABLED` | `false` | Enable email alerts |
+| `NOTIFY_EMAIL_SMTP_HOST` | — | SMTP server host |
+| `NOTIFY_EMAIL_SMTP_PORT` | `587` | SMTP server port |
+| `NOTIFY_EMAIL_SMTP_USER` | — | SMTP username |
+| `NOTIFY_EMAIL_FROM` | — | Sender address |
+| `NOTIFY_EMAIL_TO` | — | Recipient address(es), comma-separated |
+| `NOTIFY_EMAIL_SMTP_PASSWORD` | — | SMTP password — put in `secrets/notify_email_smtp_password.txt` |
 
 **AI agents — primary provider**
 
