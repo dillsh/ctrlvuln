@@ -186,12 +186,16 @@ services:
       AI_RATE_LIMIT_COOLDOWN: ${AI_RATE_LIMIT_COOLDOWN:-60}
       AI_REQUEST_DELAY: ${AI_REQUEST_DELAY:-0}
       # Notifications
+      ## email
       NOTIFY_EMAIL_ENABLED: ${NOTIFY_EMAIL_ENABLED:-false}
       NOTIFY_EMAIL_SMTP_HOST: ${NOTIFY_EMAIL_SMTP_HOST:-}
       NOTIFY_EMAIL_SMTP_PORT: ${NOTIFY_EMAIL_SMTP_PORT:-587}
       NOTIFY_EMAIL_SMTP_USER: ${NOTIFY_EMAIL_SMTP_USER:-}
       NOTIFY_EMAIL_FROM: ${NOTIFY_EMAIL_FROM:-}
       NOTIFY_EMAIL_TO: ${NOTIFY_EMAIL_TO:-}
+      ## telegram
+      NOTIFY_TELEGRAM_ENABLED: ${NOTIFY_TELEGRAM_ENABLED:-false}
+      NOTIFY_TELEGRAM_CHAT_ID: ${NOTIFY_TELEGRAM_CHAT_ID:-}
       # Kafka
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       KAFKA_TOPIC_CPE_SYNCED: ${KAFKA_TOPIC_CPE_SYNCED:-cpe-synced}
@@ -204,6 +208,7 @@ services:
       - ai_fallback_api_key
       - nvd_api_key
       - notify_email_smtp_password
+      - notify_telegram_bot_token
     volumes:
       - cvelistv5_data:/data/cvelistv5
       - ${PIPELINE_DEBUG_HOST_DIR:-./pipeline_debug}:/data/pipeline_debug
@@ -323,6 +328,8 @@ secrets:
     file: ./secrets/nvd_api_key.txt
   notify_email_smtp_password:
     file: ./secrets/notify_email_smtp_password.txt
+  notify_telegram_bot_token:
+    file: ./secrets/notify_telegram_bot_token.txt
 
 volumes:
   postgres_data:

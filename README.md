@@ -155,8 +155,7 @@ cp env.sample .env
 | `RESULTS_HOST_DIR` | `./storage/results` | Host path for `collect-ids` per-CVE result files |
 | `SEEDS_HOST_DIR` | `./storage/seeds` | Host path for seed files passed to CLI commands |
 
-**Email notifications** _(optional — alert when CVEs with unresolved CPEs are detected)_
-
+**Email notifications** 
 | Variable | Default | Description |
 |---|---|---|
 | `NOTIFY_EMAIL_ENABLED` | `false` | Enable email alerts |
@@ -166,6 +165,13 @@ cp env.sample .env
 | `NOTIFY_EMAIL_FROM` | — | Sender address |
 | `NOTIFY_EMAIL_TO` | — | Recipient address(es), comma-separated |
 | `NOTIFY_EMAIL_SMTP_PASSWORD` | — | SMTP password — put in `secrets/notify_email_smtp_password.txt` |
+
+**Telegram notifications** 
+| Variable | Default | Description |
+|---|---|---|
+| `NOTIFY_TELEGRAM_ENABLED` | `false` | Enable telegram alerts |
+| `NOTIFY_TELEGRAM_CHAT_ID` | — | Telegram chat id host |
+| `NOTIFY_TELEGRAM_BOT_TOKEN` | — | Telegram token — put in `secrets/notify_telegram_bot_token.txt` |
 
 **AI agents — primary provider**
 
