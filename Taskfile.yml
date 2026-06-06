@@ -31,6 +31,10 @@ tasks:
       - docker compose exec cve-collector uv run python scripts/integration_tests/test_collect_and_register.py
       - docker compose exec cve-collector uv run python scripts/terminate_workflows.py
 
+  e2e:
+    desc: "Run E2E pipeline checks (e.g. task e2e -- cpe, task e2e -- sources, task e2e -- norm)"
+    cmds:
+      - docker compose exec cve-collector uv run python scripts/test_e2e_pipeline.py {{.CLI_ARGS}}
   cli:
     desc: "Run a collector-cli command inside the worker container (e.g. task cli -- collect-ids CVE-2024-1234)"
     cmds:
