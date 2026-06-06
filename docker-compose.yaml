@@ -175,14 +175,18 @@ services:
       WORKER_GRACEFUL_SHUTDOWN_TIMEOUT: ${WORKER_GRACEFUL_SHUTDOWN_TIMEOUT:-}
       RESULTS_DIR: /data/results
       PIPELINE_DEBUG_DIR: ${PIPELINE_DEBUG_DIR:-}
-      # AI
+      # AI — define as many clients as needed; tried in order
+      # API keys go in /run/secrets/ai_N_api_key or .env
       AI_AGENT: ${AI_AGENT:-false}
-      AI_PROVIDER: ${AI_PROVIDER:-anthropic}
-      AI_MODEL: ${AI_MODEL:-}
-      AI_BASE_URL: ${AI_BASE_URL:-}
-      AI_FALLBACK_PROVIDER: ${AI_FALLBACK_PROVIDER:-}
-      AI_FALLBACK_MODEL: ${AI_FALLBACK_MODEL:-}
-      AI_FALLBACK_BASE_URL: ${AI_FALLBACK_BASE_URL:-}
+      AI_1_PROVIDER: ${AI_1_PROVIDER:-}
+      AI_1_MODEL: ${AI_1_MODEL:-}
+      AI_1_BASE_URL: ${AI_1_BASE_URL:-}
+      AI_2_PROVIDER: ${AI_2_PROVIDER:-}
+      AI_2_MODEL: ${AI_2_MODEL:-}
+      AI_2_BASE_URL: ${AI_2_BASE_URL:-}
+      AI_3_PROVIDER: ${AI_3_PROVIDER:-}
+      AI_3_MODEL: ${AI_3_MODEL:-}
+      AI_3_BASE_URL: ${AI_3_BASE_URL:-}
       AI_RATE_LIMIT_COOLDOWN: ${AI_RATE_LIMIT_COOLDOWN:-60}
       AI_REQUEST_DELAY: ${AI_REQUEST_DELAY:-0}
       # Notifications
@@ -204,8 +208,9 @@ services:
       ENVIRONMENT: ${ENVIRONMENT:-development}
     secrets:
       - api_key_admin
-      - ai_api_key
-      - ai_fallback_api_key
+      - ai_1_api_key
+      - ai_2_api_key
+      - ai_3_api_key
       - nvd_api_key
       - notify_email_smtp_password
       - notify_telegram_bot_token
@@ -320,10 +325,12 @@ secrets:
     file: ./secrets/grafana_admin_password.txt
   api_key_admin:
     file: ./secrets/api_key_admin.txt
-  ai_api_key:
-    file: ./secrets/ai_api_key.txt
-  ai_fallback_api_key:
-    file: ./secrets/ai_fallback_api_key.txt
+  ai_1_api_key:
+    file: secrets/ai_1_api_key.txt
+  ai_2_api_key:
+    file: secrets/ai_2_api_key.txt
+  ai_3_api_key:
+    file: secrets/ai_3_api_key.txt
   nvd_api_key:
     file: ./secrets/nvd_api_key.txt
   notify_email_smtp_password:
