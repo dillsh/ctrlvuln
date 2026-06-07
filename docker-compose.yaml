@@ -94,6 +94,23 @@ services:
       - devpi_data:/data
     restart: unless-stopped
 
+  zot:
+    image: ${ZOT_IMAGE:-ghcr.io/project-zot/zot-linux-amd64:latest}
+    container_name: cve-zot
+    profiles:
+      - registry
+    ports:
+      - "5000:5000"
+    volumes:
+      - zot_data:/var/lib/registry
+      - ./registry/zot/config.json:/etc/zot/config.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:5000/v2/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
   # --- Application services ---
 
   cve-core:
@@ -344,6 +361,7 @@ secrets:
 volumes:
   postgres_data:
   devpi_data:
+  zot_data:
   cvelistv5_data:
     external: true
     name: cve-project_cvelistv5_data
