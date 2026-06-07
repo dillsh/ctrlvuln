@@ -173,9 +173,7 @@ services:
       CVELISTV5_REPO_URL: https://github.com/CVEProject/cvelistV5
       SOURCES: ${SOURCES:-["github"]}
       CHUNK_SIZE: ${CHUNK_SIZE:-500}
-      COLLECT_AND_REGISTER_TIMEOUT_MINUTES: ${COLLECT_AND_REGISTER_TIMEOUT_MINUTES:-}
-      CPE_SYNC_TIMEOUT_MINUTES: ${CPE_SYNC_TIMEOUT_MINUTES:-}
-      WORKER_GRACEFUL_SHUTDOWN_TIMEOUT: ${WORKER_GRACEFUL_SHUTDOWN_TIMEOUT:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       RESULTS_DIR: /data/results
       PIPELINE_DEBUG_DIR: ${PIPELINE_DEBUG_DIR:-}
       # AI — define as many clients as needed; tried in order
@@ -217,6 +215,7 @@ services:
       - nvd_api_key
       - notify_email_smtp_password
       - notify_telegram_bot_token
+      - github_token
     volumes:
       - cvelistv5_data:/data/cvelistv5
       - ${PIPELINE_DEBUG_HOST_DIR:-./pipeline_debug}:/data/pipeline_debug
@@ -340,7 +339,8 @@ secrets:
     file: ./secrets/notify_email_smtp_password.txt
   notify_telegram_bot_token:
     file: ./secrets/notify_telegram_bot_token.txt
-
+  github_token:
+    file: ./secrets/github_token.txt
 volumes:
   postgres_data:
   devpi_data:
