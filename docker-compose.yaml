@@ -160,6 +160,9 @@ services:
       - "50052:50052"
       - "8001:8001"
     environment:
+      # General
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
       # Temporal
       TEMPORAL_HOST: temporal
       TEMPORAL_PORT: 7233
@@ -172,7 +175,6 @@ services:
       SCAN_HEARTBEAT_TIMEOUT: ${SCAN_HEARTBEAT_TIMEOUT:-0}
       SCAN_ACTIVITY_RETRIES: ${SCAN_ACTIVITY_RETRIES:-1}
       COLLECT_AND_REGISTER_TIMEOUT_MINUTES: ${COLLECT_AND_REGISTER_TIMEOUT_MINUTES:-}
-      CPE_SYNC_TIMEOUT_MINUTES: ${CPE_SYNC_TIMEOUT_MINUTES:-}
       WORKER_GRACEFUL_SHUTDOWN_TIMEOUT: ${WORKER_GRACEFUL_SHUTDOWN_TIMEOUT:-}
       # cve-core
       CORE_GRPC_HOST: cve-core
@@ -221,9 +223,6 @@ services:
       # Kafka
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       KAFKA_TOPIC_CPE_SYNCED: ${KAFKA_TOPIC_CPE_SYNCED:-cpe-synced}
-      # General
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      ENVIRONMENT: ${ENVIRONMENT:-development}
     secrets:
       - api_key_admin
       - ai_1_api_key
@@ -237,7 +236,6 @@ services:
       - cvelistv5_data:/data/cvelistv5
       - ${PIPELINE_DEBUG_HOST_DIR:-./pipeline_debug}:/data/pipeline_debug
       - ${RESULTS_HOST_DIR:-./storage/results}:/data/results
-      - ${SEEDS_HOST_DIR:-./storage/seeds}:/data/seeds
     depends_on:
       temporal:
         condition: service_started
@@ -245,6 +243,61 @@ services:
         condition: service_started
       kafka:
         condition: service_healthy
+    restart: unless-stopped
+
+  cve-maintenance:
+    build:
+      context: ../cve-maintenance
+    container_name: cve-maintenance
+    ports:
+      - "8002:8002"
+    environment:
+      # General
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # Temporal
+      TEMPORAL_HOST: temporal
+      TEMPORAL_PORT: 7233
+      TEMPORAL_NAMESPACE: default
+      TASK_QUEUE: ${MAINTENANCE_TASK_QUEUE:-cve-maintenance}
+      CONNECT_ATTEMPTS: ${CONNECT_ATTEMPTS:-30}
+      CONNECT_RETRY_DELAY: ${CONNECT_RETRY_DELAY:-30}
+      MAX_CONCURRENT_ACTIVITIES: ${MAX_CONCURRENT_ACTIVITIES:-5}
+      CPE_SYNC_TIMEOUT_MINUTES: ${CPE_SYNC_TIMEOUT_MINUTES:-}
+      WORKER_GRACEFUL_SHUTDOWN_TIMEOUT: ${WORKER_GRACEFUL_SHUTDOWN_TIMEOUT:-}
+      # cve-core gRPC
+      CORE_GRPC_HOST: cve-core
+      CORE_GRPC_PORT: 50051
+      # AI — define as many clients as needed; tried in order
+      AI_AGENT: ${AI_AGENT:-false}
+      AI_1_PROVIDER: ${AI_1_PROVIDER:-}
+      AI_1_MODEL: ${AI_1_MODEL:-}
+      AI_1_BASE_URL: ${AI_1_BASE_URL:-}
+      AI_2_PROVIDER: ${AI_2_PROVIDER:-}
+      AI_2_MODEL: ${AI_2_MODEL:-}
+      AI_2_BASE_URL: ${AI_2_BASE_URL:-}
+      AI_3_PROVIDER: ${AI_3_PROVIDER:-}
+      AI_3_MODEL: ${AI_3_MODEL:-}
+      AI_3_BASE_URL: ${AI_3_BASE_URL:-}
+      AI_RATE_LIMIT_COOLDOWN: ${AI_RATE_LIMIT_COOLDOWN:-60}
+      AI_REQUEST_DELAY: ${AI_REQUEST_DELAY:-0}
+      # Metrics
+      METRICS_PORT: 8002
+      # Seeds
+      SEEDS: /data/seeds
+    secrets:
+      - api_key_admin
+      - ai_1_api_key
+      - ai_2_api_key
+      - ai_3_api_key
+      - nvd_api_key
+    volumes:
+      - ${SEEDS:-../seeds}:/data/seeds
+    depends_on:
+      temporal:
+        condition: service_started
+      cve-core:
+        condition: service_started
     restart: unless-stopped
 
   vulnctl:
