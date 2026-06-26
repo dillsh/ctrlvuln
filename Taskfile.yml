@@ -35,10 +35,21 @@ tasks:
     desc: "Run E2E pipeline checks (e.g. task e2e -- cpe, task e2e -- sources, task e2e -- norm)"
     cmds:
       - docker compose exec cve-collector uv run python scripts/test_e2e_pipeline.py {{.CLI_ARGS}}
-  cli:
-    desc: "Run a collector-cli command inside the worker container (e.g. task cli -- collect-ids CVE-2024-1234)"
+
+  cid: # from CVE ID
+    desc: "Run a collector command for specified CVE inside the worker container (e.g. task cid -- CVE-2026-40023)"
     cmds:
-      - docker compose exec cve-collector uv run python -m src.cli {{.CLI_ARGS}}
+      - docker compose exec cve-collector uv run python -m src.cli cve collect {{.CLI_ARGS}}
+
+  ctw: # from CVE time window
+    desc: "Collect CVEs in a time window (e.g. task ctw -- --since 2026-06-20T14:00:00 [--until 2026-06-23T18:00:00])"
+    cmds:
+      - docker compose exec cve-collector uv run python -m src.cli cve collect {{.CLI_ARGS}}
+
+  cpes: # from CPE sync
+    desc: "Run a synchronization command inside the worker container"
+    cmds:
+      - docker compose exec cve-maintenance uv run python -m src.cli cpe sync
 
   deploy:
     desc: "Pull all repos, rebuild images, restart services"
