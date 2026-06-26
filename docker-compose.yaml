@@ -144,8 +144,6 @@ services:
       # General
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       ENVIRONMENT: ${ENVIRONMENT:-development}
-      # Business rules
-      CVE_FRESHNESS_WINDOW_DAYS: ${CVE_FRESHNESS_WINDOW_DAYS:-3}
     secrets:
       - postgres_password
       - api_key_admin
@@ -165,6 +163,8 @@ services:
       # General
       ENVIRONMENT: ${ENVIRONMENT:-development}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # Business rules
+      CVE_FRESHNESS_WINDOW_DAYS: ${CVE_FRESHNESS_WINDOW_DAYS:-3}
       # Temporal
       TEMPORAL_HOST: temporal
       TEMPORAL_PORT: 7233
