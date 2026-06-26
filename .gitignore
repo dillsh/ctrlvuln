@@ -4,3 +4,5 @@ secrets/
 .env
 pipeline_debug/*
 !pipeline_debug/.gitkeep
+CLAUDE.md
+.gitkeep
