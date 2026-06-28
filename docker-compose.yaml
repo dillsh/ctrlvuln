@@ -122,6 +122,8 @@ services:
       - "8000:8000"
       - "8080:8080"
     environment:
+      # Business rules
+      CVE_FRESHNESS_WINDOW_DAYS: ${CVE_FRESHNESS_WINDOW_DAYS:-3}
       # Database
       DB_HOST: postgres
       DB_PORT: 5432
