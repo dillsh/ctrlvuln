@@ -196,7 +196,7 @@ services:
       CVELISTV5_REPO_URL: https://github.com/CVEProject/cvelistV5
       SOURCES: ${SOURCES:-["github"]}
       CHUNK_SIZE: ${CHUNK_SIZE:-500}
-      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_PROBE_DELAY: ${GITHUB_PROBE_DELAY:-1.0}
       RESULTS_DIR: /data/results
       PIPELINE_DEBUG_DIR: ${PIPELINE_DEBUG_DIR:-}
       # AI — define as many clients as needed; tried in order
