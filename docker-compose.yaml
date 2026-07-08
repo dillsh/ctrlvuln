@@ -274,7 +274,6 @@ services:
       CORE_GRPC_HOST: cve-core
       CORE_GRPC_PORT: 50051
       # AI — define as many clients as needed; tried in order
-      AI_AGENT: ${AI_AGENT:-false}
       AI_1_PROVIDER: ${AI_1_PROVIDER:-}
       AI_1_MODEL: ${AI_1_MODEL:-}
       AI_1_BASE_URL: ${AI_1_BASE_URL:-}
