@@ -75,12 +75,12 @@ tasks:
       - docker compose up -d
       - echo "✓ deploy done"
 
-  db-backup:
-    desc: "Dump vulnerabilities DB to ./backups/vulnerabilities_<timestamp>.sql"
+  backup:
+    desc: "Dump vulnerabilities DB to ../backups/vulnerabilities_<timestamp>.sql"
     vars:
       TS:
         sh: date +%Y%m%d_%H%M%S
     cmds:
-      - mkdir -p backups
-      - docker exec cve-db pg_dump -U cve-user vulnerabilities > ./backups/vulnerabilities_{{.TS}}.sql
+      - mkdir -p ../backups
+      - docker exec cve-db pg_dump -U cve-user vulnerabilities > ../backups/vulnerabilities_{{.TS}}.sql
       - echo "Saved to ./backups/vulnerabilities_{{.TS}}.sql"
