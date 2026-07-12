@@ -222,8 +222,8 @@ services:
       NOTIFY_EMAIL_FROM: ${NOTIFY_EMAIL_FROM:-}
       NOTIFY_EMAIL_TO: ${NOTIFY_EMAIL_TO:-}
       ## telegram
-      NOTIFY_TELEGRAM_ENABLED: ${NOTIFY_TELEGRAM_ENABLED:-false}
-      NOTIFY_TELEGRAM_CHAT_ID: ${NOTIFY_TELEGRAM_CHAT_ID:-}
+      COLLECTOR_TELEGRAM_ENABLED: ${COLLECTOR_TELEGRAM_ENABLED:-true}
+      COLLECTOR_TELEGRAM_CHAT_ID: ${COLLECTOR_TELEGRAM_CHAT_ID:-}
       # Kafka
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       KAFKA_TOPIC_CPE_SYNCED: ${KAFKA_TOPIC_CPE_SYNCED:-cpe-synced}
@@ -234,7 +234,7 @@ services:
       - ai_3_api_key
       - nvd_api_key
       - notify_email_smtp_password
-      - notify_telegram_bot_token
+      - collector_telegram_token
       - github_token
     volumes:
       - cvelistv5_data:/data/cvelistv5
@@ -253,6 +253,7 @@ services:
     build:
       context: ../cve-maintenance
     container_name: cve-maintenance
+    command: [".venv/bin/python", "-m", "src.main"]
     ports:
       - "8002:8002"
     environment:
@@ -285,6 +286,9 @@ services:
       AI_3_BASE_URL: ${AI_3_BASE_URL:-}
       AI_RATE_LIMIT_COOLDOWN: ${AI_RATE_LIMIT_COOLDOWN:-60}
       AI_REQUEST_DELAY: ${AI_REQUEST_DELAY:-0}
+      # Telegram
+      MAINTENANCE_TELEGRAM_ENABLED: ${MAINTENANCE_TELEGRAM_ENABLED:-true}
+      MAINTENANCE_TELEGRAM_CHAT_ID: ${MAINTENANCE_TELEGRAM_CHAT_ID:-}
       # Metrics
       METRICS_PORT: 8002
       # Business rules
@@ -297,6 +301,7 @@ services:
       - ai_2_api_key
       - ai_3_api_key
       - nvd_api_key
+      - maintenance_telegram_token
     volumes:
       - ${SEEDS:-../seeds}:/data/seeds
     depends_on:
@@ -305,6 +310,29 @@ services:
       cve-core:
         condition: service_started
     restart: unless-stopped
+
+  cve-telegram-bot:
+    build: ../cve-maintenance
+    command: [ ".venv/bin/python", "-m", "src.telegram_bot" ]
+    container_name: cve-telegram-bot
+    env_file: .env
+    restart: unless-stopped
+    environment:
+      # cve-core gRPC
+      CORE_GRPC_HOST: cve-core
+      CORE_GRPC_PORT: 50051
+      # Telegram
+      MAINTENANCE_TELEGRAM_ENABLED: ${MAINTENANCE_TELEGRAM_ENABLED:-true}
+      MAINTENANCE_TELEGRAM_CHAT_ID: ${MAINTENANCE_TELEGRAM_CHAT_ID:-}
+    secrets:
+      - api_key_admin
+      - ai_1_api_key
+      - ai_2_api_key
+      - ai_3_api_key
+      - nvd_api_key
+      - maintenance_telegram_token
+    depends_on:
+      - cve-core
 
   vulnctl:
     build:
@@ -413,8 +441,10 @@ secrets:
     file: ./secrets/nvd_api_key.txt
   notify_email_smtp_password:
     file: ./secrets/notify_email_smtp_password.txt
-  notify_telegram_bot_token:
-    file: ./secrets/notify_telegram_bot_token.txt
+  collector_telegram_token:
+    file: secrets/collector_telegram_token.txt
+  maintenance_telegram_token:
+    file: secrets/maintenance_telegram_token.txt
   github_token:
     file: ./secrets/github_token.txt
 volumes:
