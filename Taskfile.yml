@@ -51,6 +51,16 @@ tasks:
     cmds:
       - docker compose exec cve-maintenance uv run python -m src.cli cpe sync
 
+  nrs: # from not resolved synonyms
+    desc: "Loads unresolved synonyms from database"
+    cmds:
+      - docker compose exec cve-maintenance uv run python -m src.cli synonyms export-unresolved
+
+  rs: # from resolved synonyms
+    desc: "Seeds resolved synonyms into database"
+    cmds:
+      - docker compose exec cve-maintenance uv run python -m src.cli synonyms import-resolved
+
   deploy:
     desc: "Pull all repos, rebuild images, restart services"
     vars:
