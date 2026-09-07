@@ -57,7 +57,7 @@ tasks:
       - docker compose exec cve-maintenance uv run python -m src.cli synonyms export-unresolved
 
   rs: # from resolved synonyms
-    desc: "Seeds resolved synonyms into database"
+    desc: "Seeds resolved synonyms into database from an external source"
     cmds:
       - docker compose exec cve-maintenance uv run python -m src.cli synonyms import-resolved
 
