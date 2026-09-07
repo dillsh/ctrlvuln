@@ -91,7 +91,7 @@ services:
     environment:
       DEVPI_PASSWORD: ${DEVPI_PASSWORD:-change-me-local-devpi-password}
     volumes:
-      - devpi_data:/data
+      - devpi_server_data:/devpi/server
     restart: unless-stopped
 
   zot:
@@ -449,7 +449,7 @@ secrets:
     file: ./secrets/github_token.txt
 volumes:
   postgres_data:
-  devpi_data:
+  devpi_server_data:
   zot_data:
   cvelistv5_data:
     external: true
