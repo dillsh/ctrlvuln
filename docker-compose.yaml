@@ -289,6 +289,13 @@ services:
       # Telegram
       MAINTENANCE_TELEGRAM_ENABLED: ${MAINTENANCE_TELEGRAM_ENABLED:-true}
       MAINTENANCE_TELEGRAM_CHAT_ID: ${MAINTENANCE_TELEGRAM_CHAT_ID:-}
+      # Google drive
+      GOOGLE_DRIVE_NOT_RESOLVED_FOLDER_ID: ${GOOGLE_DRIVE_NOT_RESOLVED_FOLDER_ID:-}
+      GOOGLE_DRIVE_VALIDATED_FOLDER_ID: ${GOOGLE_DRIVE_VALIDATED_FOLDER_ID:-}
+      GOOGLE_DRIVE_DONE_FOLDER_ID: ${GOOGLE_DRIVE_DONE_FOLDER_ID:-}
+      GOOGLE_DRIVE_ERROR_FOLDER_ID: ${GOOGLE_DRIVE_ERROR_FOLDER_ID:-}
+      GOOGLE_DRIVE_FOR_REVIEW_FOLDER_ID: ${GOOGLE_DRIVE_FOR_REVIEW_FOLDER_ID:-}
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
       # Metrics
       METRICS_PORT: 8002
       # Business rules
@@ -302,6 +309,8 @@ services:
       - ai_3_api_key
       - nvd_api_key
       - maintenance_telegram_token
+      - google_oauth_client_secret
+      - google_oauth_refresh_token
     volumes:
       - ${SEEDS:-../seeds}:/data/seeds
     depends_on:
@@ -447,6 +456,10 @@ secrets:
     file: secrets/maintenance_telegram_token.txt
   github_token:
     file: ./secrets/github_token.txt
+  google_oauth_client_secret:
+    file: ./secrets/google_oauth_client_secret
+  google_oauth_refresh_token:
+    file: ./secrets/google_oauth_refresh_token
 volumes:
   postgres_data:
   devpi_server_data:
