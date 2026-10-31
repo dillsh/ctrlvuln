@@ -24,42 +24,42 @@ tasks:
 
   it: # from integration tests
     cmds:
-      - docker compose exec cve-collector uv run python scripts/terminate_workflows.py
-      - docker compose exec cve-collector uv run python scripts/check_workers.py
-      - docker compose exec cve-collector uv run python scripts/integration_tests/test_temporal_workflow.py
-      - docker compose exec cve-collector uv run python scripts/terminate_workflows.py
-      - docker compose exec cve-collector uv run python scripts/integration_tests/test_collect_and_register.py
-      - docker compose exec cve-collector uv run python scripts/terminate_workflows.py
+      - docker compose exec cve-collector uv run --no-sync python scripts/terminate_workflows.py
+      - docker compose exec cve-collector uv run --no-sync python scripts/check_workers.py
+      - docker compose exec cve-collector uv run --no-sync python scripts/integration_tests/test_temporal_workflow.py
+      - docker compose exec cve-collector uv run --no-sync python scripts/terminate_workflows.py
+      - docker compose exec cve-collector uv run --no-sync python scripts/integration_tests/test_collect_and_register.py
+      - docker compose exec cve-collector uv run --no-sync python scripts/terminate_workflows.py
 
   e2e:
     desc: "Run E2E pipeline checks (e.g. task e2e -- cpe, task e2e -- sources, task e2e -- norm)"
     cmds:
-      - docker compose exec cve-collector uv run python scripts/test_e2e_pipeline.py {{.CLI_ARGS}}
+      - docker compose exec cve-collector uv run --no-sync python scripts/test_e2e_pipeline.py {{.CLI_ARGS}}
 
   cid: # from CVE ID
     desc: "Run a collector command for specified CVE inside the worker container (e.g. task cid -- CVE-2026-40023)"
     cmds:
-      - docker compose exec cve-collector uv run python -m src.cli cve collect {{.CLI_ARGS}}
+      - docker compose exec cve-collector uv run --no-sync python -m src.cli cve collect {{.CLI_ARGS}}
 
   ctw: # from CVE time window
     desc: "Collect CVEs in a time window (e.g. task ctw -- --since 2026-06-20T14:00:00 [--until 2026-06-23T18:00:00])"
     cmds:
-      - docker compose exec cve-collector uv run python -m src.cli cve collect {{.CLI_ARGS}}
+      - docker compose exec cve-collector uv run --no-sync python -m src.cli cve collect {{.CLI_ARGS}}
 
   cpes: # from CPE sync
     desc: "Run a synchronization command inside the worker container"
     cmds:
-      - docker compose exec cve-maintenance uv run python -m src.cli cpe sync
+      - docker compose exec cve-maintenance uv run --no-sync python -m src.cli cpe sync
 
   nrs: # from not resolved synonyms
     desc: "Loads unresolved synonyms from database"
     cmds:
-      - docker compose exec cve-maintenance uv run python -m src.cli synonyms export-unresolved
+      - docker compose exec cve-maintenance uv run --no-sync python -m src.cli synonyms export-unresolved
 
   rs: # from resolved synonyms
     desc: "Seeds resolved synonyms into database from an external source"
     cmds:
-      - docker compose exec cve-maintenance uv run python -m src.cli synonyms import-resolved
+      - docker compose exec cve-maintenance uv run --no-sync python -m src.cli synonyms import-resolved
 
   deploy:
     desc: "Pull all repos, rebuild images, restart services"
