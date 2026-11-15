@@ -96,6 +96,8 @@ services:
         exec /entrypoint.sh
     secrets:
       - devpi_password
+    volumes:
+      - devpi_server_data:/devpi/server
     restart: unless-stopped
 
   zot:
