@@ -94,3 +94,27 @@ tasks:
       - mkdir -p ../backups
       - docker exec cve-db pg_dump -U cve-user vulnerabilities > ../backups/vulnerabilities_{{.TS}}.sql
       - echo "Saved to ./backups/vulnerabilities_{{.TS}}.sql"
+
+  add-collect-sched:
+    desc: "Create a recurring CVE collection schedule 
+    (e.g. task add-collect-sched -- cve-collect-2h --cron '0 */2 * * *')"
+    cmds:
+      - docker compose exec cve-collector uv run --no-sync python -m src.cli schedule add {{.CLI_ARGS}}
+
+  add-nvd-sched:
+    desc: "Create a recurring NVD CPE dictionary sync schedule
+    (e.g. task add-nvd-sched -- new-cpes-3h --cron '0 */3 * * *')"
+    cmds:
+      - docker compose exec cve-maintenance uv run --no-sync python -m src.cli schedule add-nvd-sync {{.CLI_ARGS}}
+
+  add-export-sched:
+    desc: "Create a recurring vendor and product aliases export schedule 
+    (e.g. task add-export-sched -- names-export-3h --cron '0 */3 * * *')"
+    cmds:
+      - docker compose exec cve-maintenance uv run --no-sync python -m src.cli schedule add-export {{.CLI_ARGS}}
+
+  add-import-sched:
+    desc: "Create a recurring vendor and product canonicals import schedule 
+    (e.g. task add-import-sched -- names-import-4h --cron '0 */4 * * *')"
+    cmds:
+      - docker compose exec cve-maintenance uv run --no-sync python -m src.cli schedule add-import {{.CLI_ARGS}}
