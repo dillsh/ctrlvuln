@@ -305,8 +305,6 @@ services:
       METRICS_PORT: 8002
       # Business rules
       CVE_FRESHNESS_WINDOW_DAYS: ${CVE_FRESHNESS_WINDOW_DAYS:-3}
-      # Seeds
-      SEEDS: /data/seeds
     secrets:
       - api_key_admin
       - ai_1_api_key
@@ -316,8 +314,6 @@ services:
       - maintenance_telegram_token
       - google_oauth_client_secret
       - google_oauth_refresh_token
-    volumes:
-      - ${SEEDS:-../seeds}:/data/seeds
     depends_on:
       temporal:
         condition: service_started
