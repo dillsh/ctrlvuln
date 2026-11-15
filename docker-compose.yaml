@@ -88,10 +88,14 @@ services:
     container_name: cve-devpi
     ports:
       - "3141:3141"
-    environment:
-      DEVPI_PASSWORD: ${DEVPI_PASSWORD:-change-me-local-devpi-password}
-    volumes:
-      - devpi_server_data:/devpi/server
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        export DEVPI_PASSWORD=$(cat /run/secrets/devpi_password)
+        exec /entrypoint.sh
+    secrets:
+      - devpi_password
     restart: unless-stopped
 
   zot:
@@ -435,6 +439,8 @@ services:
     restart: unless-stopped
 
 secrets:
+  devpi_password:
+    file: ./secrets/devpi_password.txt
   postgres_password:
     file: ./secrets/postgres_password.txt
   grafana_admin_password:
