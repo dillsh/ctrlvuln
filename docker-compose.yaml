@@ -46,17 +46,19 @@ services:
       - "8233:8080"
 
   kafka:
-    image: apache/kafka:latest
+    image: apache/kafka:3.9.0
     container_name: cve-kafka
     ports:
       - "9092:9092"
+      - "9094:9094"
     environment:
       KAFKA_NODE_ID: 0
       KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENERS: PLAINTEXT://:9092,EXTERNAL://:9094,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:9094
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
       KAFKA_CONTROLLER_QUORUM_VOTERS: 0@kafka:9093
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
@@ -345,6 +347,29 @@ services:
       - maintenance_telegram_token
     depends_on:
       - cve-core
+
+  cve-notifications:
+    build:
+      context: ../cve-notifications
+    container_name: cve-notifications
+    command: [".venv/bin/python", "-m", "src.main"]
+    environment:
+      # General
+      LOG_LEVEL: ${NOTIFICATION_LOG_LEVEL:-INFO}
+      # Slack
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      # Discord
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+      # Kafka
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_GROUP_ID: ${NOTIFICATIONS_KAFKA_GROUP_ID:-cve-notifications}
+      # Reliability
+      MAX_RETRY_ATTEMPTS: ${NOTIFICATIONS_MAX_RETRY_ATTEMPTS:-3}
+      RETRY_BACKOFF: ${NOTIFICATIONS_RETRY_BACKOFF:-2.0}
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: unless-stopped
 
   vulnctl:
     build:
