@@ -130,8 +130,9 @@ services:
       - "8000:8000"
       - "8080:8080"
     environment:
-      # Business rules
-      CVE_FRESHNESS_WINDOW_DAYS: ${CVE_FRESHNESS_WINDOW_DAYS:-3}
+      # General
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
       # Database
       DB_HOST: postgres
       DB_PORT: 5432
@@ -142,7 +143,7 @@ services:
       DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
       DB_POOL_TIMEOUT: ${DB_POOL_TIMEOUT:-30}
       DB_POOL_RECYCLE: ${DB_POOL_RECYCLE:-3600}
-      # gRPC server
+      # gRPC
       GRPC_HOST: "[::]"
       GRPC_PORT: 50051
       GRPC_MAX_WORKERS: ${GRPC_MAX_WORKERS:-10}
@@ -151,9 +152,8 @@ services:
       RATE_LIMIT: ${RATE_LIMIT:-60/minute}
       # Metrics
       METRICS_PORT: 8000
-      # General
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      ENVIRONMENT: ${ENVIRONMENT:-development}
+      # Business rules
+      CVE_FRESHNESS_WINDOW_DAYS: ${CVE_FRESHNESS_WINDOW_DAYS:-3}
     secrets:
       - postgres_password
       - api_key_admin
@@ -173,32 +173,34 @@ services:
       # General
       ENVIRONMENT: ${ENVIRONMENT:-development}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      # Business rules
-      CVE_FRESHNESS_WINDOW_DAYS: ${CVE_FRESHNESS_WINDOW_DAYS:-3}
-      # Temporal
+      # Temporal: connection
       TEMPORAL_HOST: temporal
       TEMPORAL_PORT: 7233
       TEMPORAL_NAMESPACE: default
-      TASK_QUEUE: ${TASK_QUEUE:-cve-collector}
+      # Temporal: worker
+      TASK_QUEUE: ${COLLECTOR_TASK_QUEUE:-cve-collector}
+      WORKER_GRACEFUL_SHUTDOWN_TIMEOUT: ${WORKER_GRACEFUL_SHUTDOWN_TIMEOUT:-60}
+      # Temporal: startup settings
       CONNECT_ATTEMPTS: ${CONNECT_ATTEMPTS:-30}
       CONNECT_RETRY_DELAY: ${CONNECT_RETRY_DELAY:-30}
-      MAX_EXECUTION_TIME: ${MAX_EXECUTION_TIME:-30}
-      MAX_CONCURRENT_ACTIVITIES: ${MAX_CONCURRENT_ACTIVITIES:-5}
+      # Temporal: retry policy
+      MAX_WORKFLOW_EXECUTION_TIME: ${MAX_WORKFLOW_EXECUTION_TIME:-240}
       MAX_CONCURRENT_WORKFLOWS: ${MAX_CONCURRENT_WORKFLOWS:-15}
-      SCAN_HEARTBEAT_TIMEOUT: ${SCAN_HEARTBEAT_TIMEOUT:-0}
-      SCAN_ACTIVITY_RETRIES: ${SCAN_ACTIVITY_RETRIES:-1}
-      COLLECT_AND_REGISTER_TIMEOUT_MINUTES: ${COLLECT_AND_REGISTER_TIMEOUT_MINUTES:-}
-      WORKER_GRACEFUL_SHUTDOWN_TIMEOUT: ${WORKER_GRACEFUL_SHUTDOWN_TIMEOUT:-}
-      # cve-core
-      CORE_GRPC_HOST: cve-core
-      CORE_GRPC_PORT: 50051
-      CORE_REST_HOST: cve-core
-      CORE_REST_PORT: 8080
-      # This service gRPC
+      MAX_CONCURRENT_ACTIVITIES: ${MAX_CONCURRENT_ACTIVITIES:-5}
+      ACTIVITY_MAX_ATTEMPTS: ${ACTIVITY_MAX_ATTEMPTS:-3}
+      COLLECT_TIMEOUT: ${COLLECT_TIMEOUT:-40}
+      COLLECT_HEARTBEAT_TIMEOUT: ${COLLECT_HEARTBEAT_TIMEOUT:-5}
+      DATABASE_TIMEOUT: ${DATABASE_TIMEOUT:-2}
+      CHECKPOINT_TIMEOUT: ${CHECKPOINT_TIMEOUT:-1}
+      # Upstream: cve-core
+      DATABASE_GRPC_HOST: cve-core
+      DATABASE_GRPC_PORT: 50051
+      # gRPC
       GRPC_HOST: "[::]"
       GRPC_PORT: 50052
       GRPC_MAX_WORKERS: ${GRPC_MAX_WORKERS:-10}
-      GRPC_GRACEFUL_SHUTDOWN_TIMEOUT: ${GRPC_GRACEFUL_SHUTDOWN_TIMEOUT:-}
+      GRPC_GRACEFUL_SHUTDOWN_TIMEOUT: ${GRPC_GRACEFUL_SHUTDOWN_TIMEOUT:-10}
+      # Metrics
       METRICS_PORT: 8001
       # Collection
       CVELISTV5_LOCAL: /data/cvelistv5
@@ -210,7 +212,6 @@ services:
       PIPELINE_DEBUG_DIR: ${PIPELINE_DEBUG_DIR:-}
       # AI — define as many clients as needed; tried in order
       # API keys go in /run/secrets/ai_N_api_key or .env
-      AI_AGENT: ${AI_AGENT:-false}
       AI_1_PROVIDER: ${AI_1_PROVIDER:-}
       AI_1_MODEL: ${AI_1_MODEL:-}
       AI_1_BASE_URL: ${AI_1_BASE_URL:-}
@@ -221,29 +222,24 @@ services:
       AI_3_MODEL: ${AI_3_MODEL:-}
       AI_3_BASE_URL: ${AI_3_BASE_URL:-}
       AI_RATE_LIMIT_COOLDOWN: ${AI_RATE_LIMIT_COOLDOWN:-60}
-      AI_REQUEST_DELAY: ${AI_REQUEST_DELAY:-0}
-      # Notifications
-      ## email
-      NOTIFY_EMAIL_ENABLED: ${NOTIFY_EMAIL_ENABLED:-false}
-      NOTIFY_EMAIL_SMTP_HOST: ${NOTIFY_EMAIL_SMTP_HOST:-}
-      NOTIFY_EMAIL_SMTP_PORT: ${NOTIFY_EMAIL_SMTP_PORT:-587}
-      NOTIFY_EMAIL_SMTP_USER: ${NOTIFY_EMAIL_SMTP_USER:-}
-      NOTIFY_EMAIL_FROM: ${NOTIFY_EMAIL_FROM:-}
-      NOTIFY_EMAIL_TO: ${NOTIFY_EMAIL_TO:-}
-      ## telegram
-      COLLECTOR_TELEGRAM_ENABLED: ${COLLECTOR_TELEGRAM_ENABLED:-true}
-      COLLECTOR_TELEGRAM_CHAT_ID: ${COLLECTOR_TELEGRAM_CHAT_ID:-}
+      AI_REQUEST_DELAY: ${AI_REQUEST_DELAY:-1.0}
       # Kafka
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      KAFKA_TOPIC_CPE_SYNCED: ${KAFKA_TOPIC_CPE_SYNCED:-cpe-synced}
+      KAFKA_TOPIC_VERSION_SOURCE_MISMATCH: ${KAFKA_TOPIC_VERSION_SOURCE_MISMATCH:-cve.version-source.mismatch}
+      KAFKA_TOPIC_AI_AGENT_ERROR: ${KAFKA_TOPIC_AI_AGENT_ERROR:-cve.ai.agent.error}
+      KAFKA_TOPIC_VERSION_RANGE_RESOLVED: ${KAFKA_TOPIC_VERSION_RANGE_RESOLVED:-cve.version-range.resolved}
+      KAFKA_TOPIC_WORKFLOW_FAILED: ${KAFKA_TOPIC_WORKFLOW_FAILED:-cve.workflow.failed}
+      # Business rules
+      CVE_FRESHNESS_WINDOW_DAYS: ${CVE_FRESHNESS_WINDOW_DAYS:-3}
+      CANONICAL_CHANGES_LOOKBACK_DAYS: ${CANONICAL_CHANGES_LOOKBACK_DAYS:-7}
+      MIN_SEVERITY_SCORE: ${MIN_SEVERITY_SCORE:-8.0}
+      NEGATIVE_CACHE_TTL_DAYS: ${NEGATIVE_CACHE_TTL_DAYS:-90}
     secrets:
       - api_key_admin
       - ai_1_api_key
       - ai_2_api_key
       - ai_3_api_key
       - nvd_api_key
-      - notify_email_smtp_password
-      - collector_telegram_token
       - github_token
     volumes:
       - cvelistv5_data:/data/cvelistv5
@@ -269,53 +265,51 @@ services:
       # General
       ENVIRONMENT: ${ENVIRONMENT:-development}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      # Temporal
+      # Temporal: connection
       TEMPORAL_HOST: temporal
       TEMPORAL_PORT: 7233
       TEMPORAL_NAMESPACE: default
+      # Temporal: worker
+      WORKER_GRACEFUL_SHUTDOWN_TIMEOUT: ${WORKER_GRACEFUL_SHUTDOWN_TIMEOUT:-60}
       TASK_QUEUE: ${MAINTENANCE_TASK_QUEUE:-cve-maintenance}
-      COLLECTOR_TASK_QUEUE: ${TASK_QUEUE:-cve-collector}
+      COLLECTOR_TASK_QUEUE: ${COLLECTOR_TASK_QUEUE:-cve-collector}
+      # Temporal: startup settings
       CONNECT_ATTEMPTS: ${CONNECT_ATTEMPTS:-30}
       CONNECT_RETRY_DELAY: ${CONNECT_RETRY_DELAY:-30}
+      # Temporal: worker
       MAX_CONCURRENT_ACTIVITIES: ${MAX_CONCURRENT_ACTIVITIES:-5}
-      CPE_SYNC_TIMEOUT_MINUTES: ${CPE_SYNC_TIMEOUT_MINUTES:-}
-      WORKER_GRACEFUL_SHUTDOWN_TIMEOUT: ${WORKER_GRACEFUL_SHUTDOWN_TIMEOUT:-}
-      # cve-core gRPC
-      CORE_GRPC_HOST: cve-core
-      CORE_GRPC_PORT: 50051
-      # AI — define as many clients as needed; tried in order
-      AI_1_PROVIDER: ${AI_1_PROVIDER:-}
-      AI_1_MODEL: ${AI_1_MODEL:-}
-      AI_1_BASE_URL: ${AI_1_BASE_URL:-}
-      AI_2_PROVIDER: ${AI_2_PROVIDER:-}
-      AI_2_MODEL: ${AI_2_MODEL:-}
-      AI_2_BASE_URL: ${AI_2_BASE_URL:-}
-      AI_3_PROVIDER: ${AI_3_PROVIDER:-}
-      AI_3_MODEL: ${AI_3_MODEL:-}
-      AI_3_BASE_URL: ${AI_3_BASE_URL:-}
-      AI_RATE_LIMIT_COOLDOWN: ${AI_RATE_LIMIT_COOLDOWN:-60}
-      AI_REQUEST_DELAY: ${AI_REQUEST_DELAY:-0}
-      # Telegram
-      MAINTENANCE_TELEGRAM_ENABLED: ${MAINTENANCE_TELEGRAM_ENABLED:-true}
-      MAINTENANCE_TELEGRAM_CHAT_ID: ${MAINTENANCE_TELEGRAM_CHAT_ID:-}
-      # Google drive
+      # Temporal: activity retry policy
+      ACTIVITY_MAX_ATTEMPTS: ${ACTIVITY_MAX_ATTEMPTS:-3}
+      CPE_SYNC_TIMEOUT_MINUTES: ${CPE_SYNC_TIMEOUT_MINUTES:-90}
+      STORAGE_TIMEOUT_MINUTES: ${STORAGE_TIMEOUT_MINUTES:-3}
+      NOTIFICATION_TIMEOUT_MINUTES: ${NOTIFICATION_TIMEOUT_MINUTES:-1}
+      CPE_RETRY_INITIAL_INTERVAL_SECONDS: ${CPE_RETRY_INITIAL_INTERVAL_SECONDS:-30}
+      CPE_RETRY_MAX_INTERVAL_SECONDS: ${CPE_RETRY_MAX_INTERVAL_SECONDS:-300}
+      STORAGE_RETRY_INITIAL_INTERVAL_SECONDS: ${STORAGE_RETRY_INITIAL_INTERVAL_SECONDS:-10}
+      STORAGE_RETRY_MAX_INTERVAL_SECONDS: ${STORAGE_RETRY_MAX_INTERVAL_SECONDS:-300}
+      TEMPORAL_RETRY_INITIAL_INTERVAL_SECONDS: ${TEMPORAL_RETRY_INITIAL_INTERVAL_SECONDS:-5}
+      TEMPORAL_RETRY_MAX_INTERVAL_SECONDS: ${TEMPORAL_RETRY_MAX_INTERVAL_SECONDS:-60}
+      NOTIFICATION_RETRY_INITIAL_INTERVAL_SECONDS: ${NOTIFICATION_RETRY_INITIAL_INTERVAL_SECONDS:-5}
+      NOTIFICATION_RETRY_MAX_INTERVAL_SECONDS: ${NOTIFICATION_RETRY_MAX_INTERVAL_SECONDS:-20}
+      # Business rules
+      EXPORT_UNRESOLVED_LIMIT: ${EXPORT_UNRESOLVED_LIMIT:-100}
+      # Database connection
+      DB_HOST: cve-core
+      DB_PORT: 50051
+      # Metrics
+      METRICS_PORT: 8002
+      # Kafka
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      # Google Drive
       GOOGLE_DRIVE_NOT_RESOLVED_FOLDER_ID: ${GOOGLE_DRIVE_NOT_RESOLVED_FOLDER_ID:-}
       GOOGLE_DRIVE_VALIDATED_FOLDER_ID: ${GOOGLE_DRIVE_VALIDATED_FOLDER_ID:-}
       GOOGLE_DRIVE_DONE_FOLDER_ID: ${GOOGLE_DRIVE_DONE_FOLDER_ID:-}
       GOOGLE_DRIVE_ERROR_FOLDER_ID: ${GOOGLE_DRIVE_ERROR_FOLDER_ID:-}
       GOOGLE_DRIVE_FOR_REVIEW_FOLDER_ID: ${GOOGLE_DRIVE_FOR_REVIEW_FOLDER_ID:-}
       GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
-      # Metrics
-      METRICS_PORT: 8002
-      # Business rules
-      CVE_FRESHNESS_WINDOW_DAYS: ${CVE_FRESHNESS_WINDOW_DAYS:-3}
     secrets:
       - api_key_admin
-      - ai_1_api_key
-      - ai_2_api_key
-      - ai_3_api_key
       - nvd_api_key
-      - maintenance_telegram_token
       - google_oauth_client_secret
       - google_oauth_refresh_token
     depends_on:
@@ -323,30 +317,9 @@ services:
         condition: service_started
       cve-core:
         condition: service_started
+      kafka:
+        condition: service_healthy
     restart: unless-stopped
-
-  cve-telegram-bot:
-    build: ../cve-maintenance
-    command: [ ".venv/bin/python", "-m", "src.telegram_bot" ]
-    container_name: cve-telegram-bot
-    env_file: .env
-    restart: unless-stopped
-    environment:
-      # cve-core gRPC
-      CORE_GRPC_HOST: cve-core
-      CORE_GRPC_PORT: 50051
-      # Telegram
-      MAINTENANCE_TELEGRAM_ENABLED: ${MAINTENANCE_TELEGRAM_ENABLED:-true}
-      MAINTENANCE_TELEGRAM_CHAT_ID: ${MAINTENANCE_TELEGRAM_CHAT_ID:-}
-    secrets:
-      - api_key_admin
-      - ai_1_api_key
-      - ai_2_api_key
-      - ai_3_api_key
-      - nvd_api_key
-      - maintenance_telegram_token
-    depends_on:
-      - cve-core
 
   cve-notifications:
     build:
@@ -478,12 +451,6 @@ secrets:
     file: secrets/ai_3_api_key.txt
   nvd_api_key:
     file: ./secrets/nvd_api_key.txt
-  notify_email_smtp_password:
-    file: ./secrets/notify_email_smtp_password.txt
-  collector_telegram_token:
-    file: secrets/collector_telegram_token.txt
-  maintenance_telegram_token:
-    file: secrets/maintenance_telegram_token.txt
   github_token:
     file: ./secrets/github_token.txt
   google_oauth_client_secret:
