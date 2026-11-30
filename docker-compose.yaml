@@ -338,8 +338,8 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       KAFKA_GROUP_ID: ${NOTIFICATIONS_KAFKA_GROUP_ID:-cve-notifications}
       # Reliability
-      MAX_RETRY_ATTEMPTS: ${NOTIFICATIONS_MAX_RETRY_ATTEMPTS:-3}
       RETRY_BACKOFF: ${NOTIFICATIONS_RETRY_BACKOFF:-2.0}
+      RETRY_MAX_BACKOFF: ${NOTIFICATIONS_RETRY_MAX_BACKOFF:-60.0}
     depends_on:
       kafka:
         condition: service_healthy
