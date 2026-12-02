@@ -1,5 +1,16 @@
 version: '3'
 
+includes:
+  collector:
+    taskfile: ../cve-collector/Taskfile.yml
+    dir: ../cve-collector
+  core:
+    taskfile: ../cve-core/Taskfile.yml
+    dir: ../cve-core
+  maintenance:
+    taskfile: ../cve-maintenance/Taskfile.yml
+    dir: ../cve-maintenance
+
 tasks:
   du: # from docker-up
     cmds:
@@ -80,7 +91,7 @@ tasks:
           fi
         done
       - echo "→ building images"
-      - docker compose --profile cli build
+      - docker compose build
       - echo "→ restarting services"
       - docker compose up -d
       - echo "✓ deploy done"
@@ -118,3 +129,11 @@ tasks:
     (e.g. task add-import-sched -- names-import-4h --cron '0 */4 * * *')"
     cmds:
       - docker compose exec cve-maintenance uv run --no-sync python -m src.cli schedule add-import {{.CLI_ARGS}}
+
+  # Runs tests that are excluded from CI (unit tests run in pre-commit and CI build).
+  # Covers: integration tests (require Temporal/PostgreSQL), workflow tests (mocked activities),
+  # contract tests (live network), and notification smoke tests (require Kafka + Slack).
+  pre-release-tests:
+    desc: "Run all test suites; continues on failure and prints a consolidated summary"
+    cmds:
+      - bash scripts/pre_release_tests.sh
