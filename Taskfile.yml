@@ -29,18 +29,13 @@ tasks:
       - docker compose down -v
 
   build:
-    desc: "Build all service images (including cli profile)"
+    desc: "Build all service images"
     cmds:
-      - docker compose --profile cli build
+      - docker compose build
 
-  it: # from integration tests
+  it: # from integration tests (cve-collector only, quick check)
     cmds:
-      - docker compose exec cve-collector uv run --no-sync python scripts/terminate_workflows.py
-      - docker compose exec cve-collector uv run --no-sync python scripts/check_workers.py
-      - docker compose exec cve-collector uv run --no-sync python scripts/integration_tests/test_temporal_workflow.py
-      - docker compose exec cve-collector uv run --no-sync python scripts/terminate_workflows.py
-      - docker compose exec cve-collector uv run --no-sync python scripts/integration_tests/test_collect_and_register.py
-      - docker compose exec cve-collector uv run --no-sync python scripts/terminate_workflows.py
+      - task: collector:it
 
   e2e:
     desc: "Run E2E pipeline checks (e.g. task e2e -- cpe, task e2e -- sources, task e2e -- norm)"
@@ -129,6 +124,24 @@ tasks:
     (e.g. task add-import-sched -- names-import-4h --cron '0 */4 * * *')"
     cmds:
       - docker compose exec cve-maintenance uv run --no-sync python -m src.cli schedule add-import {{.CLI_ARGS}}
+
+
+  sched-del: # from schedule-delete
+    desc: "Delete a Temporal schedule by name (e.g. task sched-del -- daily-cpe-sync)"
+    cmds:
+      - docker compose exec cve-maintenance uv run --no-sync python -m src.cli schedule delete {{.CLI_ARGS}}
+
+  cntf: # from collector-notifications
+    cmds:
+      # fire all 4 events and check delivery in Slack manually
+      - docker compose exec cve-collector uv run --no-sync python scripts/smoke_tests/test_notifications.py
+
+  rt: # from refresh-token
+    dir: ../cve-maintenance
+    cmds:
+      # refresh external file storage
+      # e.g. task rt -- <client_id> <client_secret>
+      - uv run --no-sync --with google-auth-oauthlib python scripts/get_google_refresh_token.py {{.CLI_ARGS}}
 
   # Runs tests that are excluded from CI (unit tests run in pre-commit and CI build).
   # Covers: integration tests (require Temporal/PostgreSQL), workflow tests (mocked activities),
