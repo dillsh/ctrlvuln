@@ -81,7 +81,7 @@ tasks:
       - |
         set -e
         ROOT="{{.REPOS}}"
-        for repo in cve-project cve-core cve-collector vulnctl; do
+        for repo in cve-project cve-core cve-collector cve-maintenance cve-notifications; do
           dir="$ROOT/$repo"
           if [ -d "$dir/.git" ]; then
             echo "→ pulling $repo"
