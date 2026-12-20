@@ -36,15 +36,29 @@ run_suite() {
   fi
 }
 
+# workflow tests
 run_suite collector:wt
+# integration tests
 run_suite collector:it
+# contract tests
 run_suite collector:ct
+# notification tests
 run_suite collector:nt
+# end-to-end tests
+run_suite collector:e2e
+# integration tests
 run_suite core:it
+# scenario tests
+run_suite core:st
+# end-to-end tests
 run_suite core:e2e
+# integration tests
 run_suite maintenance:it
+# contract tests
 run_suite maintenance:ct
+# workflow tests
 run_suite maintenance:wt
+# notification tests
 run_suite maintenance:nt
 
 echo ""
