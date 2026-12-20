@@ -45,65 +45,6 @@ services:
     ports:
       - "8233:8080"
 
-  kafka:
-    image: apache/kafka:3.9.0
-    container_name: cve-kafka
-    ports:
-      - "9092:9092"
-      - "9094:9094"
-    environment:
-      KAFKA_NODE_ID: 0
-      KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: PLAINTEXT://:9092,EXTERNAL://:9094,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:9094
-      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
-      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
-      KAFKA_CONTROLLER_QUORUM_VOTERS: 0@kafka:9093
-      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
-      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
-    healthcheck:
-      test: [ "CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list" ]
-      interval: 10s
-      timeout: 10s
-      retries: 10
-      start_period: 30s
-    restart: unless-stopped
-
-  kafka-ui:
-    image: provectuslabs/kafka-ui:latest
-    container_name: cve-kafka-ui
-    ports:
-      - "9093:8080"
-    environment:
-      KAFKA_CLUSTERS_0_NAME: local
-      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
-    depends_on:
-      kafka:
-        condition: service_healthy
-    restart: unless-stopped
-
-  devpi:
-    image: jonasal/devpi-server:latest
-    container_name: cve-devpi
-    ports:
-      - "3141:3141"
-    entrypoint:
-      - /bin/sh
-      - -c
-      - |
-        export DEVPI_PASSWORD=$(cat /run/secrets/devpi_password)
-        exec /entrypoint.sh
-    secrets:
-      - devpi_password
-    volumes:
-      - devpi_server_data:/devpi/server
-    restart: unless-stopped
-
-  # --- Application services ---
-
   cve-core:
     build:
       context: ../cve-core
@@ -305,6 +246,64 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  kafka:
+    image: apache/kafka:3.9.0
+    container_name: cve-kafka
+    ports:
+      - "9092:9092"
+      - "9094:9094"
+    environment:
+      KAFKA_NODE_ID: 0
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,EXTERNAL://:9094,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 0@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    healthcheck:
+      test: [ "CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list" ]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: cve-kafka-ui
+    ports:
+      - "9093:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: unless-stopped
+
+  devpi:
+    profiles: [devpi]
+    image: jonasal/devpi-server:latest
+    container_name: cve-devpi
+    ports:
+      - "3141:3141"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        export DEVPI_PASSWORD=$(cat /run/secrets/devpi_password)
+        exec /entrypoint.sh
+    secrets:
+      - devpi_password
+    volumes:
+      - devpi_server_data:/devpi/server
+    restart: unless-stopped
+
   cve-notifications:
     build:
       context: ../cve-notifications
@@ -327,8 +326,6 @@ services:
       kafka:
         condition: service_healthy
     restart: unless-stopped
-
-  # --- Observability ---
 
   victoriametrics:
     image: victoriametrics/victoria-metrics:latest
@@ -404,12 +401,8 @@ services:
     restart: unless-stopped
 
 secrets:
-  devpi_password:
-    file: ./secrets/devpi_password.txt
   postgres_password:
     file: ./secrets/postgres_password.txt
-  grafana_admin_password:
-    file: ./secrets/grafana_admin_password.txt
   api_key_admin:
     file: ./secrets/api_key_admin.txt
   ai_1_api_key:
@@ -426,12 +419,17 @@ secrets:
     file: ./secrets/google_oauth_client_secret
   google_oauth_refresh_token:
     file: ./secrets/google_oauth_refresh_token
+  devpi_password:
+    file: ./secrets/devpi_password.txt
+  grafana_admin_password:
+    file: ./secrets/grafana_admin_password.txt
+
 volumes:
   postgres_data:
-  devpi_server_data:
   cvelistv5_data:
     external: true
     name: cve-project_cvelistv5_data
+  devpi_server_data:
   vm_data:
   vl_data:
   grafana_data:
