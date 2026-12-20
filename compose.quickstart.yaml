@@ -1,0 +1,217 @@
+name: ctrlvuln-quickstart
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: cve-user
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./scripts/init-user-db.sh:/docker-entrypoint-initdb.d/init-user-db.sh
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cve-user"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  temporal:
+    image: temporalio/auto-setup
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      TEMPORAL_RETENTION: 240h
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: cve-user
+      POSTGRES_SEEDS: postgres
+    secrets:
+      - postgres_password
+    entrypoint: ["/bin/sh", "-c", "export POSTGRES_PWD=$(cat /run/secrets/postgres_password) && exec /etc/temporal/entrypoint.sh autosetup"]
+
+  temporal-web:
+    image: temporalio/ui
+    depends_on:
+      - temporal
+    environment:
+      - TEMPORAL_ADDRESS=temporal:7233
+    ports:
+      - "127.0.0.1:8233:8080"
+
+  cve-core:
+    build:
+      context: ../cve-core
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      # General
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # Database
+      DB_HOST: postgres
+      DB_PORT: 5432
+      POSTGRES_USER: cve-user
+      POSTGRES_DB: vulnerabilities
+      DB_ECHO: ${DB_ECHO:-false}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
+      DB_POOL_TIMEOUT: ${DB_POOL_TIMEOUT:-30}
+      DB_POOL_RECYCLE: ${DB_POOL_RECYCLE:-3600}
+      # gRPC
+      GRPC_HOST: "[::]"
+      GRPC_PORT: 50051
+      GRPC_MAX_WORKERS: ${GRPC_MAX_WORKERS:-10}
+      # REST API
+      REST_PORT: 8080
+      RATE_LIMIT: ${RATE_LIMIT:-60/minute}
+      # Metrics
+      METRICS_PORT: 8000
+      # Business rules
+      CVE_RECENT_LIST_MAX_DAYS: ${CVE_RECENT_LIST_MAX_DAYS:-3}
+      CVE_PRODUCT_LOOKBACK_DAYS: ${CVE_PRODUCT_LOOKBACK_DAYS:-7}
+      MIN_SEVERITY_SCORE: ${MIN_SEVERITY_SCORE:-8.0}
+    secrets:
+      - postgres_password
+      - api_key_admin
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  cve-collector:
+    build:
+      context: ../cve-collector
+    environment:
+      # General
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # Temporal: connection
+      TEMPORAL_HOST: temporal
+      TEMPORAL_PORT: 7233
+      TEMPORAL_NAMESPACE: default
+      # Temporal: worker
+      TASK_QUEUE: ${COLLECTOR_TASK_QUEUE:-cve-collector}
+      WORKER_GRACEFUL_SHUTDOWN_TIMEOUT: ${WORKER_GRACEFUL_SHUTDOWN_TIMEOUT:-60}
+      # Temporal: startup settings
+      CONNECT_ATTEMPTS: ${CONNECT_ATTEMPTS:-30}
+      CONNECT_RETRY_DELAY: ${CONNECT_RETRY_DELAY:-30}
+      # Temporal: retry policy
+      MAX_WORKFLOW_EXECUTION_TIME: ${MAX_WORKFLOW_EXECUTION_TIME:-240}
+      MAX_CONCURRENT_WORKFLOWS: ${MAX_CONCURRENT_WORKFLOWS:-15}
+      MAX_CONCURRENT_ACTIVITIES: ${MAX_CONCURRENT_ACTIVITIES:-5}
+      ACTIVITY_MAX_ATTEMPTS: ${ACTIVITY_MAX_ATTEMPTS:-3}
+      COLLECT_TIMEOUT: ${COLLECT_TIMEOUT:-40}
+      COLLECT_HEARTBEAT_TIMEOUT: ${COLLECT_HEARTBEAT_TIMEOUT:-5}
+      DATABASE_TIMEOUT: ${DATABASE_TIMEOUT:-2}
+      CHECKPOINT_TIMEOUT: ${CHECKPOINT_TIMEOUT:-1}
+      # Upstream: cve-core
+      DATABASE_GRPC_HOST: cve-core
+      DATABASE_GRPC_PORT: 50051
+      # gRPC
+      GRPC_HOST: "[::]"
+      GRPC_PORT: 50052
+      GRPC_MAX_WORKERS: ${GRPC_MAX_WORKERS:-10}
+      GRPC_GRACEFUL_SHUTDOWN_TIMEOUT: ${GRPC_GRACEFUL_SHUTDOWN_TIMEOUT:-10}
+      # Metrics
+      METRICS_PORT: 8001
+      # Collection
+      CVELISTV5_LOCAL: /data/cvelistv5
+      CVELISTV5_REPO_URL: https://github.com/CVEProject/cvelistV5
+      SOURCES: ${SOURCES:-["github"]}
+      CHUNK_SIZE: ${CHUNK_SIZE:-500}
+      GITHUB_PROBE_DELAY: ${GITHUB_PROBE_DELAY:-1.0}
+      RESULTS_DIR: /data/results
+      PIPELINE_DEBUG_DIR: ${PIPELINE_DEBUG_DIR:-}
+      # Kafka
+      KAFKA_BOOTSTRAP_SERVERS: ""
+      # Business rules
+      CVE_PRODUCT_LOOKBACK_DAYS: ${CVE_PRODUCT_LOOKBACK_DAYS:-7}
+      MIN_SEVERITY_SCORE: ${MIN_SEVERITY_SCORE:-8.0}
+      NEGATIVE_CACHE_TTL_DAYS: ${NEGATIVE_CACHE_TTL_DAYS:-90}
+    secrets:
+      - api_key_admin
+      - nvd_api_key
+      - github_token
+    volumes:
+      - cvelistv5_data:/data/cvelistv5
+      - ${PIPELINE_DEBUG_HOST_DIR:-./pipeline_debug}:/data/pipeline_debug
+      - ${RESULTS_HOST_DIR:-./storage/results}:/data/results
+    depends_on:
+      temporal:
+        condition: service_started
+      cve-core:
+        condition: service_started
+    restart: unless-stopped
+
+  cve-maintenance:
+    build:
+      context: ../cve-maintenance
+    command: [".venv/bin/python", "-m", "src.main"]
+    environment:
+      # General
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # Temporal: connection
+      TEMPORAL_HOST: temporal
+      TEMPORAL_PORT: 7233
+      TEMPORAL_NAMESPACE: default
+      # Temporal: worker
+      WORKER_GRACEFUL_SHUTDOWN_TIMEOUT: ${WORKER_GRACEFUL_SHUTDOWN_TIMEOUT:-60}
+      TASK_QUEUE: ${MAINTENANCE_TASK_QUEUE:-cve-maintenance}
+      COLLECTOR_TASK_QUEUE: ${COLLECTOR_TASK_QUEUE:-cve-collector}
+      # Temporal: startup settings
+      CONNECT_ATTEMPTS: ${CONNECT_ATTEMPTS:-30}
+      CONNECT_RETRY_DELAY: ${CONNECT_RETRY_DELAY:-30}
+      # Temporal: worker
+      MAX_CONCURRENT_WORKFLOWS: ${MAX_CONCURRENT_WORKFLOWS:-15}
+      MAX_CONCURRENT_ACTIVITIES: ${MAX_CONCURRENT_ACTIVITIES:-5}
+      # Temporal: activity retry policy
+      ACTIVITY_MAX_ATTEMPTS: ${ACTIVITY_MAX_ATTEMPTS:-3}
+      CPE_SYNC_TIMEOUT_MINUTES: ${CPE_SYNC_TIMEOUT_MINUTES:-90}
+      STORAGE_TIMEOUT_MINUTES: ${STORAGE_TIMEOUT_MINUTES:-3}
+      NOTIFICATION_TIMEOUT_MINUTES: ${NOTIFICATION_TIMEOUT_MINUTES:-1}
+      CPE_RETRY_INITIAL_INTERVAL_SECONDS: ${CPE_RETRY_INITIAL_INTERVAL_SECONDS:-30}
+      CPE_RETRY_MAX_INTERVAL_SECONDS: ${CPE_RETRY_MAX_INTERVAL_SECONDS:-300}
+      STORAGE_RETRY_INITIAL_INTERVAL_SECONDS: ${STORAGE_RETRY_INITIAL_INTERVAL_SECONDS:-10}
+      STORAGE_RETRY_MAX_INTERVAL_SECONDS: ${STORAGE_RETRY_MAX_INTERVAL_SECONDS:-300}
+      TEMPORAL_RETRY_INITIAL_INTERVAL_SECONDS: ${TEMPORAL_RETRY_INITIAL_INTERVAL_SECONDS:-5}
+      TEMPORAL_RETRY_MAX_INTERVAL_SECONDS: ${TEMPORAL_RETRY_MAX_INTERVAL_SECONDS:-60}
+      NOTIFICATION_RETRY_INITIAL_INTERVAL_SECONDS: ${NOTIFICATION_RETRY_INITIAL_INTERVAL_SECONDS:-5}
+      NOTIFICATION_RETRY_MAX_INTERVAL_SECONDS: ${NOTIFICATION_RETRY_MAX_INTERVAL_SECONDS:-20}
+      # Business rules
+      EXPORT_UNRESOLVED_LIMIT: ${EXPORT_UNRESOLVED_LIMIT:-100}
+      # Database connection
+      DB_HOST: cve-core
+      DB_PORT: 50051
+      # Metrics
+      METRICS_PORT: 8002
+      # Kafka
+      KAFKA_BOOTSTRAP_SERVERS: ""
+    secrets:
+      - api_key_admin
+      - nvd_api_key
+    depends_on:
+      temporal:
+        condition: service_started
+      cve-core:
+        condition: service_started
+    restart: unless-stopped
+
+secrets:
+  postgres_password:
+    file: ./secrets/quickstart/postgres_password.txt
+  api_key_admin:
+    file: ./secrets/quickstart/api_key_admin.txt
+  nvd_api_key:
+    file: ./secrets/quickstart/nvd_api_key.txt
+  github_token:
+    file: ./secrets/quickstart/github_token.txt
+
+volumes:
+  postgres_data:
+  cvelistv5_data:
+    external: true
+    name: ctrlvuln-quickstart_cvelistv5_data

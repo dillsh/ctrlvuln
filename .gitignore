@@ -2,6 +2,7 @@
 secrets/
 .claude/
 .env
+.env.quickstart
 .DS_Store
 pipeline_debug/*
 !pipeline_debug/.gitkeep
