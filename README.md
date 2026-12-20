@@ -1,19 +1,70 @@
-# CVE Project
+# CtrlVuln
 
-A self-hosted, multi-service CVE monitoring platform built around fault-tolerant Temporal workflows and AI-assisted CPE resolution. Tracks the official CVE feed, normalizes free-form vendor/product data against the NVD CPE dictionary, and exposes a gRPC/REST API for querying recent vulnerabilities by product or vendor.
+A self-hosted platform for checking recent vulnerabilities by product and version. CtrlVuln ingests [official CVE records](https://github.com/CVEProject/cvelistV5), enriches them with [NVD CPE data](https://nvd.nist.gov/products/cpe), and selectively reprocesses affected records when verified product mappings are added.
 
-→ public [REST API reference](https://github.com/dillsh/cve-core#rest-api)
+Project domain: `ctrlvuln.dev`
+
+[REST API](https://github.com/dillsh/cve-core#rest-api) · [Architecture](#architecture) · [Run locally](#getting-started)
+
+## Try the REST API
+
+**Does PHP File Manager 1.6.1 match a recent CVE?**
+
+[Try this query on the public API](https://ctrlvuln.dev/api/v1/cves/by-product?vendor=dulldusk&product=phpfm&version=1.6.1) (planned deployment).
+
+If the demo is unavailable, try again later or [run the stack locally](#getting-started). To reproduce the local result, complete the [re-enrichment example](#try-re-enrichment-with-a-verified-mapping) and run:
+
+```bash
+curl --fail --silent --show-error --get 'http://localhost:8080/api/v1/cves/by-product' \
+  --data-urlencode 'vendor=dulldusk' \
+  --data-urlencode 'product=phpfm' \
+  --data-urlencode 'version=1.6.1'
+```
+
+Example response excerpt after re-enrichment:
+
+```json
+{
+  "resolved_as": [{"vendor": "dulldusk", "product": "phpfilemanager"}],
+  "queried_version": "1.6.1",
+  "cves": [
+    {
+      "cve_id": "CVE-2026-72592",
+      "affected": [
+        {
+          "vendor": "dulldusk",
+          "product": "phpfm",
+          "versions": ["1.6.1"],
+          "cpes": ["cpe:2.3:a:dulldusk:phpfilemanager:1.6.1:*:*:*:*:*:*:*"]
+        }
+      ]
+    }
+  ]
+}
+```
+
+CtrlVuln resolved the alias `phpfm` to `phpfilemanager` and matched version `1.6.1` using a CPE from the NVD dictionary. The live query may return an empty list once the record ages out of the configured search window. The full response includes coverage notes, available CVSS scores, and a link to the original CVE record.
+
+**Coverage.** CtrlVuln collects new and updated records from the [official CVE List](https://github.com/CVEProject/cvelistV5). By default, collection requires at least one CVSS score of 8.0 or higher. Product search uses a configurable window based on when records were last updated in CtrlVuln (7 days by default, including updates from re-enrichment). An empty result means no stored record matched the query within that window.
+
+**Version matching.** CtrlVuln can expand SemVer and CalVer ranges and use versions explicitly listed in a CVE record. Coverage for other versioning schemes may be incomplete. When you supply a version, the API matches it against the CPE version field. Follow `source_url` to check whether the CVE applies to your specific build, platform, or configuration.
+
+To browse recent updates across products, use [the recent CVEs endpoint](https://github.com/dillsh/cve-core#rest-api).
 
 ---
 
 - [Why It Exists](#why-it-exists)
-- [Tech Stack](#tech-stack)
 - [Architecture](#architecture)
+- [Tech Stack](#tech-stack)
 - [Testing](#testing)
 - [Repositories](#repositories)
 - [Development](#development)
   - [Prerequisites](#prerequisites)
   - [Getting Started](#getting-started)
+  - [Enrich CVEs with the NVD Dictionary](#enrich-cves-with-the-nvd-dictionary)
+  - [Try Re-enrichment with a Verified Mapping](#try-re-enrichment-with-a-verified-mapping)
+  - [Collect More CVEs](#collect-more-cves)
+  - [Full Stack](#full-stack)
   - [Local Package Index (devpi)](#local-package-index-devpi)
   - [Observability](#observability)
   - [Taskfile](#taskfile)
@@ -23,19 +74,63 @@ A self-hosted, multi-service CVE monitoring platform built around fault-tolerant
 
 ## Why It Exists
 
-[CVEProject/cvelistV5](https://github.com/CVEProject/cvelistV5) is the authoritative
-source for newly disclosed vulnerabilities — entries appear there within hours of
-publication. But it is impractical to monitor manually: it grows by thousands of records
-per day and is authored by humans, so formats vary widely and product names are
-inconsistent.
+CtrlVuln focuses on a short question:
 
-This system automates the full pipeline: ingestion from the CVE feed → normalization
-against the NVD CPE dictionary → storage and querying via a gRPC/REST API.
+> **Are there any recent vulnerabilities affecting my version of this product?**
 
-Where product names cannot be resolved deterministically, AI agents translate free-form
-vendor/product strings into canonical CPE identifiers, drawing on a continuously
-maintained synonym database. Where the pipeline fails mid-run, Temporal retries from
-the failed activity rather than restarting from scratch.
+The official [CVE List feed](https://github.com/CVEProject/cvelistV5) publishes and updates too many records to track by hand. Vendor and product names in those records can also differ from the identifiers in the NVD CPE dictionary, so a search by name alone can miss relevant records.
+
+During ingestion, the collector looks up vendor and product names in CtrlVuln's own database of verified mappings. The database grows as the collector encounters new names and verified mappings are imported.
+
+Unresolved names go through a separate review pipeline. One LLM agent proposes a match against the NVD CPE dictionary, and a second independently validates the proposal. Ambiguous matches go to manual review. The two agents run as separate scheduled tasks in the operator's AI platform account, outside the Docker Compose stack. See [deployment and agent instructions in cve-maintenance](https://github.com/dillsh/cve-maintenance#deployment-and-alias-review).
+
+Collection continues while names are being resolved. After importing a verified mapping, CtrlVuln re-enriches recent CVE records that match it.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Feed["Official CVE feed"] --> Collector["cve-collector<br/>Collect and enrich"]
+    NVD["NVD CPE dictionary"] --> Maintenance["cve-maintenance<br/>Sync and import"]
+    Maintenance -->|"Pending aliases"| Review["Google Drive<br/>External review"]
+    Review -->|"Reviewed mappings"| Maintenance
+    Maintenance -->|"Temporal: trigger re-enrichment"| Collector
+    Collector -->|"gRPC: look up and register"| Core["cve-core<br/>PostgreSQL"]
+    Maintenance -->|"gRPC: sync and update mappings"| Core
+    Core -->|"REST"| Client["API clients"]
+    Collector -->|"Pipeline events"| Kafka["Kafka"]
+    Maintenance -->|"Maintenance events"| Kafka
+    Kafka --> Notifications["cve-notifications"]
+    Notifications --> Channels["Slack / Discord"]
+```
+
+- **[cve-collector](https://github.com/dillsh/cve-collector)** collects, enriches, and registers CVEs. [Temporal](https://temporal.io/) orchestrates scheduled collection and selective re-enrichment.
+- **[cve-core](https://github.com/dillsh/cve-core)** owns CVE records, product identities, aliases, and version sources. Workers use gRPC, and external clients query the REST API.
+- **[cve-maintenance](https://github.com/dillsh/cve-maintenance)** syncs the NVD CPE dictionary and runs the export and import workflows for alias review.
+- **[cve-notifications](https://github.com/dillsh/cve-notifications)** consumes operational events and delivers them to Slack or Discord.
+
+### How re-enrichment works
+
+When a verified vendor or product mapping is added, CtrlVuln looks for matching CVEs
+within the configured time window and reprocesses those records. The
+[PHP File Manager walkthrough](#try-re-enrichment-with-a-verified-mapping) shows
+how a new mapping adds affected versions from the NVD dictionary.
+
+During reprocessing, CtrlVuln adds detail about affected products and versions
+while preserving the original CVE's CPEs unchanged. Version checks apply to dictionary
+and generated candidates. In the Azure AI Foundry example below, the source CPE
+retains its wildcard version.
+[Source record for CVE-2026-108456](https://github.com/CVEProject/cvelistV5/blob/main/cves/2026/108xxx/CVE-2026-108456.json)
+
+```json
+{
+  "vulnerable": true,
+  "criteria": "cpe:2.3:a:microsoft:azure_ai_foundry:*:*:*:*:*:*:*:*",
+  "versionStartIncluding": "-"
+}
+```
 
 ---
 
@@ -55,35 +150,6 @@ the failed activity rather than restarting from scratch.
 | CI/CD | GitHub Actions |
 | Config & validation | Pydantic, pydantic-settings |
 | Testing | pytest, pytest-asyncio |
-
----
-
-## Architecture
-
-```
-  CVEProject/cvelistV5          NVD CPE Dictionary
-          |                              |
-          ▼                              ▼
-  [ cve-collector ]         [ cve-maintenance ]
-  Temporal workflows        Temporal workflows
-  collect & normalize       CPE sync, alias resolution
-                      |                         |
-                     gRPC                      gRPC
-                      |                         |
-                      └────── [ cve-core ] ─────┘
-                               PostgreSQL
-                               gRPC + REST API
-                                     |
-                                 Kafka events
-                                     |
-                            [ cve-notifications ]
-                            alert delivery
-```
-
-- **cve-core** — central storage domain: PostgreSQL as the single source of truth, exposed via gRPC and REST for typed, versioned contracts consumed by all other services
-- **cve-collector** — ingestion domain: pulls from the CVE git repository, normalizes product data with AI agents, orchestrated by Temporal so individual activity failures trigger retries rather than full pipeline restarts; exposes an admin CLI reachable via `docker compose exec`
-- **cve-maintenance** — support domain: manages the NVD CPE dictionary lifecycle independently of ingestion, so canonical data can be updated and re-enrichment triggered without re-collecting the CVE feed; orchestrated by Temporal
-- **cve-notifications** — delivery domain: consumes CVE events from Kafka, decoupling alert delivery from core pipeline latency
 
 ---
 
@@ -124,110 +190,201 @@ the failed activity rather than restarting from scratch.
 
 ### Getting Started
 
-#### 1. Clone all services into one directory
+Build the service images using dependencies pinned in each service's `uv.lock` and downloaded from PyPI.
+
+#### 1. Clone the service repositories into one directory
 
 ```bash
 git clone https://github.com/dillsh/cve-project
 git clone https://github.com/dillsh/cve-core
 git clone https://github.com/dillsh/cve-collector
 git clone https://github.com/dillsh/cve-maintenance
-git clone https://github.com/dillsh/cve-notifications
-git clone https://github.com/dillsh/cve-gRPC
-git clone https://github.com/dillsh/ci-cd-templates
+cd cve-project
 ```
 
-Expected layout:
-```
-workspace/
-├── cve-project/       ← infrastructure & orchestration (this repo)
-├── cve-core/
-├── cve-collector/
-├── cve-maintenance/
-├── cve-notifications/
-├── cve-gRPC/
-└── ci-cd-templates/
-```
+#### 2. Configure the stack
 
-#### 2. Configure environment and secrets
+The quickstart uses [`compose.quickstart.yaml`](compose.quickstart.yaml) and
+[`.env.quickstart.sample`](.env.quickstart.sample). Use the following shell function
+for the remaining quickstart commands.
 
 ```bash
-cd workspace/cve-project
-cp env.sample .env
+cp .env.quickstart.sample .env.quickstart
+
+quickstart_compose() {
+  docker compose --env-file .env.quickstart -f compose.quickstart.yaml "$@"
+}
 ```
 
-[`.env.sample`](.env.sample) documents all environment variables and lists the required secret files
-(plain text files in `secrets/`). Create the files listed there before starting the stack.
-
-#### 3. Build all service images
+Create a local PostgreSQL password and an admin API key under `secrets/quickstart/`.
+Both token files may be empty. An NVD API key speeds up the first dictionary
+sync. A GitHub token is recommended for reproducing the version lists in the
+examples, especially when running them repeatedly (the collector uses it to find
+and fetch release tags - [GitHub REST API rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api))
 
 ```bash
-task build # or: docker compose build
+mkdir -p secrets/quickstart
+test -s secrets/quickstart/postgres_password.txt || openssl rand -hex 32 > secrets/quickstart/postgres_password.txt
+test -s secrets/quickstart/api_key_admin.txt || openssl rand -hex 32 > secrets/quickstart/api_key_admin.txt
+touch secrets/quickstart/nvd_api_key.txt secrets/quickstart/github_token.txt
 ```
 
-#### 4. Seed the cvelistV5 volume (first time only)
+#### 3. Prepare the CVE List volume (first time only)
 
-The collector stores the CVE git repository in a Docker volume so it survives container rebuilds.
-
-```bash
-git clone https://github.com/CVEProject/cvelistV5 /path/to/cvelistV5
-```
-
-> This is a large repository (~3 GB). The initial clone may take several minutes.
-
-Copy it into the Docker volume once:
+The collector keeps a local checkout of the [official CVE List](https://github.com/CVEProject/cvelistV5)
+in a Docker volume. The initial clone is about 3 GB and may take several minutes.
 
 ```bash
-docker volume create cve-project_cvelistv5_data
+git clone https://github.com/CVEProject/cvelistV5 ../cvelistV5
+docker volume create ctrlvuln-quickstart_cvelistv5_data
 docker run --rm \
-  -v /path/to/cvelistV5:/src:ro \
-  -v cve-project_cvelistv5_data:/dst \
+  -v "$PWD/../cvelistV5:/src:ro" \
+  -v ctrlvuln-quickstart_cvelistv5_data:/dst \
   alpine sh -c "cp -r /src/. /dst/"
 ```
 
-#### 5. Start the stack
+#### 4. Build and start the stack
 
 ```bash
-task du # or: docker compose up -d
+quickstart_compose up -d --build
 ```
 
-Alembic migrations on cve-core run automatically on start.
-
-#### 6. Sync CPE dictionary and seed synonym groups
+[cve-core](https://github.com/dillsh/cve-core) runs database migrations on startup:
 
 ```bash
-task cpes
+quickstart_compose logs -f cve-core
 ```
 
-Downloads the NVD CPE dictionary and populates vendor/product synonym groups (~23K vendor groups,
-~145K product groups). Subsequent incremental syncs run automatically via Temporal schedules
-in cve-maintenance.
+#### 5. Collect one CVE and query the API
 
-#### 7. Collect CVEs
+Once [cve-core](https://github.com/dillsh/cve-core) and the
+[cve-collector](https://github.com/dillsh/cve-collector) worker are ready, load the
+first PHP File Manager CVE used in [Try the REST API](#try-the-rest-api).
 
 ```bash
-# Collect specific CVEs by ID
-task cid -- CVE-2024-1234 CVE-2024-5678
-# or: docker compose exec cve-collector uv run python -m src.cli cve collect CVE-2024-1234
-
-# Collect all CVEs in a time window
-task ctw -- --since 2024-06-01T00:00:00
-# or with an end bound: task ctw -- --since 2024-06-01T00:00:00 --until 2024-06-07T00:00:00
+quickstart_compose exec cve-collector uv run --no-sync python -m src.cli cve collect CVE-2026-72592
 ```
+
+After collection finishes, request recently updated CVEs from the local database.
+
+```bash
+curl --fail --silent --show-error 'http://localhost:8080/api/v1/cves/last?days=1'
+```
+
+Look for `CVE-2026-72592` in the response's `cves` array.
+
+### Enrich CVEs with the NVD Dictionary
+
+To enable dictionary-backed enrichment, sync the NVD CPE dictionary and seed the
+vendor and product synonym groups.
+
+The first sync downloads the full NVD dictionary and can take several hours without an API key.
+[`CPE_SYNC_TIMEOUT_MINUTES`](.env.quickstart.sample) is set to 240 minutes in the sample configuration to allow time for this download.
+
+```bash
+quickstart_compose exec cve-maintenance uv run --no-sync python -m src.cli cpe sync
+```
+
+Subsequent incremental syncs can run
+via Temporal schedules in [cve-maintenance](https://github.com/dillsh/cve-maintenance).
+
+### Try Re-enrichment with a Verified Mapping
+
+Run this on a fresh installation after the NVD dictionary sync and its
+`seed-synonym-groups-*` child finish in the [Temporal UI](http://localhost:8233).
+The example uses two PHP File Manager CVEs whose source records call the product
+`phpfm`. Both pass the default collection threshold.
+
+This example uses the NVD dictionary available at the time of testing. If NVD changes the product's canonical name, check the current dictionary and update the mapping in step 2. The returned CPEs may also change.
+
+**1. Collect the records and inspect the baseline.**
+
+```bash
+quickstart_compose exec cve-collector uv run --no-sync python -m src.cli \
+  cve collect CVE-2026-72592 CVE-2026-72593
+
+curl --fail --silent --show-error 'http://localhost:8080/api/v1/cves/last?days=1'
+```
+
+Find both CVE IDs and inspect `affected[].versions` for `phpfm`. The recent-list
+endpoint can show the stored records before the product alias is resolved.
+In the test run, the collector found PHP File Manager's GitHub tags and the
+baseline showed versions from `1.7.0` through `1.8.0`. The list can vary with
+[version source availability](https://github.com/dillsh/cve-collector#version-sources).
+
+**2. Add the verified mapping and reprocess the same records.**
+
+```bash
+quickstart_compose exec cve-maintenance uv run --no-sync python -m src.cli \
+  synonyms add --type p --vendor dulldusk --alias phpfm --canonical phpfilemanager
+
+quickstart_compose exec cve-collector uv run --no-sync python -m src.cli \
+  cve collect CVE-2026-72592 CVE-2026-72593
+```
+
+This manual run applies the new mapping immediately.
+
+**3. Compare the API results.**
+
+```bash
+curl --fail --silent --show-error 'http://localhost:8080/api/v1/cves/last?days=1'
+curl --fail --silent --show-error --get 'http://localhost:8080/api/v1/cves/by-product' \
+  --data-urlencode 'vendor=dulldusk' \
+  --data-urlencode 'product=phpfm' \
+  --data-urlencode 'version=1.6.1'
+```
+
+For this check, look for `phpfilemanager` in `resolved_as` and the NVD CPE
+`cpe:2.3:a:dulldusk:phpfilemanager:1.6.1:*:*:*:*:*:*:*` in `affected[].cpes`.
+This entry comes from the NVD dictionary. The rest of the version list can vary
+with the availability of published releases.
+
+### Collect More CVEs
+
+Use `task cid` for specific IDs or `task ctw` for a time window.
+
+```bash
+task cid -- CVE-2026-72592
+task ctw -- --since 2026-06-20T14:00:00 --until 2026-06-23T18:00:00
+```
+
+[`CVE_PRODUCT_LOOKBACK_DAYS`](.env.sample) sets the shared lookback for product search and
+re-enrichment (default 7 days). [`CVE_RECENT_LIST_MAX_DAYS`](.env.sample) caps how far back
+the public recent CVE list can look (default 3 days).
 
 ---
 
-### Local Package Index (devpi)
+### Full Stack
 
-[devpi](https://devpi.net) runs as part of the stack as a local PyPI mirror on port `3141`. All service images are built with `--index-url` pointing to it so packages are cached locally and builds stay reproducible without hitting PyPI on every run. Dockerfiles replace `localhost:3141` with `host.docker.internal:3141` automatically via `sed` so the same lock file works both locally and inside the build context.
+The default [Compose file](docker-compose.yaml) starts Kafka, Kafka UI,
+notifications and [observability](#observability) alongside the processing services.
+Clone [cve-notifications](https://github.com/dillsh/cve-notifications) alongside the
+other service repositories.
 
-**Secret:** create `secrets/devpi_password.txt` before starting (covered by `.env.sample`). The root user is initialized automatically on first start.
-
-**First-time index setup** (run once after the first `task du`):
+Copy the full [`.env.sample`](.env.sample) to `.env` and fill in the settings
+and secret files for the integrations you use. Set at least one notification
+webhook. See the [maintenance deployment guide](https://github.com/dillsh/cve-maintenance#deployment-and-alias-review)
+for alias review setup.
 
 ```bash
+cp .env.sample .env
+docker compose up -d --build
+```
+
+The full stack expects the CVE List checkout in `cve-project_cvelistv5_data`.
+Use that volume name in the [volume preparation step](#3-prepare-the-cve-list-volume-first-time-only).
+
+### Local Package Index (devpi)
+
+The full Compose file provides [devpi](https://devpi.net) as a local package
+index on port `3141`. Create `secrets/devpi_password.txt` before starting the service.
+The Dockerfiles use the PyPI dependencies pinned in their lockfiles.
+
+```bash
+docker compose up -d devpi
 pip install devpi-client
 devpi use http://localhost:3141
-devpi login root --password=$(cat secrets/devpi_password.txt)
+devpi login root --password="$(cat secrets/devpi_password.txt)"
 devpi index -c root/internal
 devpi use root/internal
 ```
@@ -248,7 +405,7 @@ devpi use root/internal
 **Logs:** Container stdout/stderr is collected by **Vector** and stored in **VictoriaLogs**.
 Explore via Grafana → Explore → datasource **VictoriaLogs**.
 
-**Metrics:** `cve-core` (`:8000/metrics`) and `cve-collector` (`:8001/metrics`) expose Prometheus metrics scraped by **VictoriaMetrics**.
+**Metrics:** [cve-core](https://github.com/dillsh/cve-core) (`:8000/metrics`) and [cve-collector](https://github.com/dillsh/cve-collector) (`:8001/metrics`) expose Prometheus metrics scraped by **VictoriaMetrics**.
 Explore via Grafana → Explore → datasource **VictoriaMetrics**, or http://localhost:8428/vmui.
 
 ---
@@ -265,11 +422,11 @@ Explore via Grafana → Explore → datasource **VictoriaMetrics**, or http://lo
 | `task deploy` | Pull all repos, rebuild images, restart services |
 | `task cid -- <CVE-ID...>` | Collect specific CVEs by ID |
 | `task ctw -- --since <datetime>` | Collect CVEs in a time window |
-| `task cpes` | Trigger CPE dictionary sync (cve-maintenance) |
+| `task cpes` | Trigger CPE dictionary sync ([cve-maintenance](https://github.com/dillsh/cve-maintenance)) |
 | `task nrs` | Export unresolved vendor/product synonyms from DB |
 | `task rs` | Import resolved synonyms into DB |
 | `task backup` | Dump `vulnerabilities` DB to `../backups/` |
-| `task it` | Run integration tests (cve-collector) |
+| `task it` | Run integration tests ([cve-collector](https://github.com/dillsh/cve-collector)) |
 | `task e2e -- <target>` | Run E2E pipeline checks (`cpe`, `sources`, `norm`) |
 | `task pre-release-tests` | Run all non-CI test suites with consolidated summary |
 | `task add-collect-sched -- <name> --cron <expr>` | Add a recurring CVE collection schedule |
