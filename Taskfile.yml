@@ -38,7 +38,7 @@ tasks:
       - task: collector:it
 
   e2e:
-    desc: "Run E2E pipeline checks (e.g. task e2e -- cpe, task e2e -- sources, task e2e -- norm)"
+    desc: "Run E2E pipeline checks (e.g. task e2e -- cpe, task e2e -- norm)"
     cmds:
       - docker compose exec cve-collector uv run --no-sync python scripts/test_e2e_pipeline.py {{.CLI_ARGS}}
 
@@ -68,7 +68,7 @@ tasks:
       - docker compose exec cve-maintenance uv run --no-sync python -m src.cli synonyms import-resolved
 
   deploy:
-    desc: "Pull all repos, rebuild images, restart services"
+    desc: "Pull all repos, rebuild images, restart the full stack"
     vars:
       REPOS:
         sh: dirname $(pwd)
@@ -90,6 +90,10 @@ tasks:
       - echo "→ restarting services"
       - docker compose up -d
       - echo "✓ deploy done"
+
+  ls: # from last synonyms
+    cmds:
+      - docker compose exec cve-maintenance uv run --no-sync python -m src.cli synonyms list vendor --status pending --limit 20
 
   backup:
     desc: "Dump vulnerabilities DB to ../backups/vulnerabilities_<timestamp>.sql"
