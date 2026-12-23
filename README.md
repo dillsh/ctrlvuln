@@ -481,6 +481,11 @@ Explore via Grafana → Explore → datasource **VictoriaMetrics**, or http://lo
 
 ### DB Backup & Restore
 
+Full Stack runs PostgreSQL 18 with a dedicated data volume. To restore a SQL
+dump on first startup, place it at `backups/vulnerabilities.sql` before running
+`./scripts/deploy.sh`. The PostgreSQL logs report when initialization and
+restore complete. This automatic restore runs when the data volume is empty.
+
 **Backup:**
 ```bash
 task backup

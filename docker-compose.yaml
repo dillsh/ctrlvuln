@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:16
+    image: postgres:18
     container_name: cve-db
     ports:
       - "5432:5432"
@@ -10,7 +10,7 @@ services:
     secrets:
       - postgres_password
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres18_data:/var/lib/postgresql
       - ./scripts/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh
       - ./backups:/backups
     healthcheck:
@@ -426,7 +426,7 @@ secrets:
     file: ./secrets/grafana_admin_password.txt
 
 volumes:
-  postgres_data:
+  postgres18_data:
   cvelistv5_data:
     external: true
     name: cve-project_cvelistv5_data
