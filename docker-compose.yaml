@@ -11,7 +11,7 @@ services:
       - postgres_password
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./scripts/init-user-db.sh:/docker-entrypoint-initdb.d/init-user-db.sh
+      - ./scripts/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh
       - ./backups:/backups
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U cve-user"]
