@@ -12,7 +12,7 @@ services:
     volumes:
       - postgres18_data:/var/lib/postgresql
       - ./scripts/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh
-      - ./backups:/backups
+      - ../backups:/backups:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U cve-user"]
       interval: 5s

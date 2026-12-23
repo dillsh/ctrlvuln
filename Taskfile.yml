@@ -87,7 +87,7 @@ tasks:
     cmds:
       - mkdir -p ../backups
       - docker exec cve-db pg_dump -U cve-user vulnerabilities > ../backups/vulnerabilities_{{.TS}}.sql
-      - echo "Saved to ./backups/vulnerabilities_{{.TS}}.sql"
+      - echo "Saved to ../backups/vulnerabilities_{{.TS}}.sql"
 
   add-collect-sched:
     desc: "Create a recurring CVE collection schedule 

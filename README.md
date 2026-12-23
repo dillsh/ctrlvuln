@@ -481,10 +481,12 @@ Explore via Grafana → Explore → datasource **VictoriaMetrics**, or http://lo
 
 ### DB Backup & Restore
 
-Full Stack runs PostgreSQL 18 with a dedicated data volume. To restore a SQL
-dump on first startup, place it at `backups/vulnerabilities.sql` before running
-`./scripts/deploy.sh`. The PostgreSQL logs report when initialization and
-restore complete. This automatic restore runs when the data volume is empty.
+Full Stack runs PostgreSQL 18 with a dedicated data volume. Keep database
+backups in the `backups/` directory next to the `cve-project/` checkout.
+To restore a SQL dump on first startup, place it at
+`../backups/vulnerabilities.sql` before running `./scripts/deploy.sh` from
+`cve-project/`. The PostgreSQL logs report when initialization and restore
+complete. This automatic restore runs when the data volume is empty.
 
 **Backup:**
 ```bash
