@@ -380,6 +380,10 @@ for the optional AI keys, NVD and GitHub tokens, and Google OAuth credentials.
 See the [maintenance guide](https://github.com/dillsh/cve-maintenance#deployment-and-alias-review)
 to enable alias review.
 
+Set `GRAFANA_ADMIN_USER` in `.env` to choose the Grafana administrator's login
+on first startup (default: `admin`). Grafana keeps the existing login when
+the `grafana_data` volume already contains its database.
+
 Prepare the `cve-project_cvelistv5_data` volume with a CVE List checkout. Use
 that volume name in the [CVE List preparation step](#3-prepare-the-cve-list-volume-first-time-only).
 
