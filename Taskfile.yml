@@ -4,12 +4,15 @@ includes:
   collector:
     taskfile: ../cve-collector/Taskfile.yml
     dir: ../cve-collector
+    optional: true
   core:
     taskfile: ../cve-core/Taskfile.yml
     dir: ../cve-core
+    optional: true
   maintenance:
     taskfile: ../cve-maintenance/Taskfile.yml
     dir: ../cve-maintenance
+    optional: true
 
 tasks:
   du: # from docker-up
@@ -68,28 +71,9 @@ tasks:
       - docker compose exec cve-maintenance uv run --no-sync python -m src.cli synonyms import-resolved
 
   deploy:
-    desc: "Pull all repos, rebuild images, restart the full stack"
-    vars:
-      REPOS:
-        sh: dirname $(pwd)
+    desc: "Deploy the full stack using pinned GHCR images"
     cmds:
-      - |
-        set -e
-        ROOT="{{.REPOS}}"
-        for repo in cve-project cve-core cve-collector cve-maintenance cve-notifications; do
-          dir="$ROOT/$repo"
-          if [ -d "$dir/.git" ]; then
-            echo "→ pulling $repo"
-            git -C "$dir" pull --ff-only
-          else
-            echo "⚠ skipping $repo (not found or not a git repo at $dir)"
-          fi
-        done
-      - echo "→ building images"
-      - docker compose build
-      - echo "→ restarting services"
-      - docker compose up -d
-      - echo "✓ deploy done"
+      - ./scripts/deploy.sh
 
   ls: # from last synonyms
     cmds:

@@ -125,6 +125,10 @@ services:
       GITHUB_PROBE_DELAY: ${GITHUB_PROBE_DELAY:-1.0}
       RESULTS_DIR: /data/results
       PIPELINE_DEBUG_DIR: ${PIPELINE_DEBUG_DIR:-}
+      # AI provider for the collector
+      AI_1_PROVIDER: ${AI_1_PROVIDER:?Set AI_1_PROVIDER in .env.quickstart}
+      AI_1_MODEL: ${AI_1_MODEL:?Set AI_1_MODEL in .env.quickstart}
+      AI_1_BASE_URL: ${AI_1_BASE_URL:-}
       # Kafka
       KAFKA_BOOTSTRAP_SERVERS: ""
       # Business rules
@@ -135,6 +139,7 @@ services:
       - api_key_admin
       - nvd_api_key
       - github_token
+      - ai_1_api_key
     volumes:
       - cvelistv5_data:/data/cvelistv5
       - ${PIPELINE_DEBUG_HOST_DIR:-./pipeline_debug}:/data/pipeline_debug
@@ -209,6 +214,8 @@ secrets:
     file: ./secrets/quickstart/nvd_api_key.txt
   github_token:
     file: ./secrets/quickstart/github_token.txt
+  ai_1_api_key:
+    file: ./secrets/quickstart/ai_1_api_key.txt
 
 volumes:
   postgres_data:

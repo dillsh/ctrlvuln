@@ -61,10 +61,11 @@ To browse recent updates across products, use [the recent CVEs endpoint](https:/
 - [Development](#development)
   - [Prerequisites](#prerequisites)
   - [Getting Started](#getting-started)
-  - [Enrich CVEs with the NVD Dictionary](#enrich-cves-with-the-nvd-dictionary)
-  - [Try Re-enrichment with a Verified Mapping](#try-re-enrichment-with-a-verified-mapping)
-  - [Collect More CVEs](#collect-more-cves)
-  - [Full Stack](#full-stack)
+    - [Minimal Stack](#minimal-stack)
+      - [Enrich CVEs with the NVD Dictionary](#enrich-cves-with-the-nvd-dictionary)
+      - [Try Re-enrichment with a Verified Mapping](#try-re-enrichment-with-a-verified-mapping)
+    - [Full Stack](#full-stack)
+      - [Collect More CVEs](#collect-more-cves)
   - [Local Package Index (devpi)](#local-package-index-devpi)
   - [Observability](#observability)
   - [Taskfile](#taskfile)
@@ -190,46 +191,61 @@ retains its wildcard version.
 
 ### Getting Started
 
-Build the service images using dependencies pinned in each service's `uv.lock` and downloaded from PyPI.
+#### Minimal Stack
 
-#### 1. Clone the service repositories into one directory
+The quickstart runs the minimal stack on Linux AMD64 using service images published to GHCR.
+
+##### 1. Clone the project repository
 
 ```bash
 git clone https://github.com/dillsh/cve-project
-git clone https://github.com/dillsh/cve-core
-git clone https://github.com/dillsh/cve-collector
-git clone https://github.com/dillsh/cve-maintenance
 cd cve-project
 ```
 
-#### 2. Configure the stack
+##### 2. Configure the stack
 
-The quickstart uses [`compose.quickstart.yaml`](compose.quickstart.yaml) and
-[`.env.quickstart.sample`](.env.quickstart.sample). Use the following shell function
-for the remaining quickstart commands.
+Copy [`.env.quickstart.sample`](.env.quickstart.sample) and define
+`quickstart_compose` in your shell. The function reads your settings and the
+pinned image references from [`deploy/demo.images.env`](deploy/demo.images.env).
 
 ```bash
-cp .env.quickstart.sample .env.quickstart
+test -f .env.quickstart || cp .env.quickstart.sample .env.quickstart
 
 quickstart_compose() {
-  docker compose --env-file .env.quickstart -f compose.quickstart.yaml "$@"
+  docker compose --env-file .env.quickstart --env-file deploy/demo.images.env \
+    -f compose.quickstart.yaml -f compose.images.minimal.yaml "$@"
 }
 ```
 
-Create a local PostgreSQL password and an admin API key under `secrets/quickstart/`.
-Both token files may be empty. An NVD API key speeds up the first dictionary
-sync. A GitHub token is recommended for reproducing the version lists in the
-examples, especially when running them repeatedly (the collector uses it to find
-and fetch release tags - [GitHub REST API rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api))
+In `.env.quickstart`, set `AI_1_PROVIDER` to `anthropic` or `openai_compat`
+and set `AI_1_MODEL` to your provider's model ID. Set `AI_1_BASE_URL` to your
+provider's API base URL for `openai_compat`. Leave it empty for `anthropic`.
+The collector requires one configured AI provider at startup.
+
+Create the secret files under `secrets/quickstart/`.
+
+| File | Value |
+|---|---|
+| `postgres_password.txt` | Required. Local PostgreSQL password. |
+| `api_key_admin.txt` | Required. Key used for admin API calls between services. |
+| `ai_1_api_key.txt` | Required. API key for the configured AI provider. |
+| `nvd_api_key.txt` | May be empty. An NVD key speeds up the initial dictionary sync. |
+| `github_token.txt` | May be empty. A GitHub token helps the collector retrieve release tags within the API [rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api). |
 
 ```bash
-mkdir -p secrets/quickstart
-test -s secrets/quickstart/postgres_password.txt || openssl rand -hex 32 > secrets/quickstart/postgres_password.txt
-test -s secrets/quickstart/api_key_admin.txt || openssl rand -hex 32 > secrets/quickstart/api_key_admin.txt
-touch secrets/quickstart/nvd_api_key.txt secrets/quickstart/github_token.txt
+(
+  umask 077
+  mkdir -p secrets/quickstart
+  test -s secrets/quickstart/postgres_password.txt || openssl rand -hex 32 > secrets/quickstart/postgres_password.txt
+  test -s secrets/quickstart/api_key_admin.txt || openssl rand -hex 32 > secrets/quickstart/api_key_admin.txt
+  touch secrets/quickstart/ai_1_api_key.txt secrets/quickstart/nvd_api_key.txt secrets/quickstart/github_token.txt
+)
 ```
 
-#### 3. Prepare the CVE List volume (first time only)
+Open `secrets/quickstart/ai_1_api_key.txt` in an editor and paste the provider's
+API key into the file. Fill in the NVD and GitHub files if using those tokens.
+
+##### 3. Prepare the CVE List volume (first time only)
 
 The collector keeps a local checkout of the [official CVE List](https://github.com/CVEProject/cvelistV5)
 in a Docker volume. The initial clone is about 3 GB and may take several minutes.
@@ -243,19 +259,29 @@ docker run --rm \
   alpine sh -c "cp -r /src/. /dst/"
 ```
 
-#### 4. Build and start the stack
+<a name="run-the-published-collector-image"></a>
+<a name="run-the-published-images"></a>
+
+##### 4. Start the stack
+
+[`deploy-demo-minimal.sh`](scripts/deploy-demo-minimal.sh) checks the local configuration,
+pulls the pinned images, and starts the stack. Public GHCR packages can be
+pulled anonymously. For private packages, log in to GHCR with package read access.
 
 ```bash
-quickstart_compose up -d --build
+./scripts/deploy-demo-minimal.sh
+quickstart_compose ps
+quickstart_compose logs --tail=40 cve-core cve-collector cve-maintenance
 ```
 
-[cve-core](https://github.com/dillsh/cve-core) runs database migrations on startup:
+Wait for core to finish its database migrations and for both workers to connect
+to Temporal.
 
-```bash
-quickstart_compose logs -f cve-core
-```
+To deploy a later release, update the relevant digests in
+[`deploy/demo.images.env`](deploy/demo.images.env) using the GitHub Actions build
+summaries. On the server, run `git pull --ff-only` and rerun the deploy script.
 
-#### 5. Collect one CVE and query the API
+##### 5. Collect one CVE and query the API
 
 Once [cve-core](https://github.com/dillsh/cve-core) and the
 [cve-collector](https://github.com/dillsh/cve-collector) worker are ready, load the
@@ -273,7 +299,7 @@ curl --fail --silent --show-error 'http://localhost:8080/api/v1/cves/last?days=1
 
 Look for `CVE-2026-72592` in the response's `cves` array.
 
-### Enrich CVEs with the NVD Dictionary
+##### Enrich CVEs with the NVD Dictionary
 
 To enable dictionary-backed enrichment, sync the NVD CPE dictionary and seed the
 vendor and product synonym groups.
@@ -288,10 +314,10 @@ quickstart_compose exec cve-maintenance uv run --no-sync python -m src.cli cpe s
 Subsequent incremental syncs can run
 via Temporal schedules in [cve-maintenance](https://github.com/dillsh/cve-maintenance).
 
-### Try Re-enrichment with a Verified Mapping
+##### Try Re-enrichment with a Verified Mapping
 
 Run this on a fresh installation after the NVD dictionary sync and its
-`seed-synonym-groups-*` child finish in the [Temporal UI](http://localhost:8233).
+`seed-name-groups-*` child finish in the [Temporal UI](http://localhost:8233).
 The example uses two PHP File Manager CVEs whose source records call the product
 `phpfm`. Both pass the default collection threshold.
 
@@ -329,7 +355,6 @@ This manual run applies the new mapping immediately.
 ```bash
 curl --fail --silent --show-error 'http://localhost:8080/api/v1/cves/last?days=1'
 curl --fail --silent --show-error --get 'http://localhost:8080/api/v1/cves/by-product' \
-  --data-urlencode 'vendor=dulldusk' \
   --data-urlencode 'product=phpfm' \
   --data-urlencode 'version=1.6.1'
 ```
@@ -339,7 +364,42 @@ For this check, look for `phpfilemanager` in `resolved_as` and the NVD CPE
 This entry comes from the NVD dictionary. The rest of the version list can vary
 with the availability of published releases.
 
-### Collect More CVEs
+---
+
+#### Full Stack
+
+The [full Compose stack](docker-compose.yaml) adds Kafka, notifications and
+[observability](#observability). It uses the four service images pinned in
+[`deploy/demo.images.env`](deploy/demo.images.env).
+
+Copy the full [`.env.sample`](.env.sample) to `.env` and configure the AI provider,
+model, and at least one Slack or Discord webhook. Fill in the PostgreSQL password,
+admin API key, primary AI key, and Grafana password under `secrets/` using the
+file names listed in the template. For unused integrations, create empty files
+for the optional AI keys, NVD and GitHub tokens, and Google OAuth credentials.
+See the [maintenance guide](https://github.com/dillsh/cve-maintenance#deployment-and-alias-review)
+to enable alias review.
+
+Prepare the `cve-project_cvelistv5_data` volume with a CVE List checkout. Use
+that volume name in the [CVE List preparation step](#3-prepare-the-cve-list-volume-first-time-only).
+
+If the minimal stack is running on this host, stop it first to free ports
+`8080` and `8233`. Run this from the minimal stack's checkout using the
+[`quickstart_compose` function](#2-configure-the-stack):
+
+```bash
+quickstart_compose stop
+```
+
+From the full stack's `cve-project` checkout, run:
+
+```bash
+./scripts/deploy.sh
+```
+
+To apply a later release, run `git pull --ff-only` followed by the same script.
+
+##### Collect More CVEs
 
 Use `task cid` for specific IDs or `task ctw` for a time window.
 
@@ -351,28 +411,6 @@ task ctw -- --since 2026-06-20T14:00:00 --until 2026-06-23T18:00:00
 [`CVE_PRODUCT_LOOKBACK_DAYS`](.env.sample) sets the shared lookback for product search and
 re-enrichment (default 7 days). [`CVE_RECENT_LIST_MAX_DAYS`](.env.sample) caps how far back
 the public recent CVE list can look (default 3 days).
-
----
-
-### Full Stack
-
-The default [Compose file](docker-compose.yaml) starts Kafka, Kafka UI,
-notifications and [observability](#observability) alongside the processing services.
-Clone [cve-notifications](https://github.com/dillsh/cve-notifications) alongside the
-other service repositories.
-
-Copy the full [`.env.sample`](.env.sample) to `.env` and fill in the settings
-and secret files for the integrations you use. Set at least one notification
-webhook. See the [maintenance deployment guide](https://github.com/dillsh/cve-maintenance#deployment-and-alias-review)
-for alias review setup.
-
-```bash
-cp .env.sample .env
-docker compose up -d --build
-```
-
-The full stack expects the CVE List checkout in `cve-project_cvelistv5_data`.
-Use that volume name in the [volume preparation step](#3-prepare-the-cve-list-volume-first-time-only).
 
 ### Local Package Index (devpi)
 
@@ -418,8 +456,8 @@ Explore via Grafana → Explore → datasource **VictoriaMetrics**, or http://lo
 | `task ds` | `docker compose stop` |
 | `task dd` | `docker compose down` |
 | `task ddv` | `docker compose down -v` (removes volumes) |
-| `task build` | Build all service images |
-| `task deploy` | Pull all repos, rebuild images, restart services |
+| `task build` | Build service images from sibling source checkouts for development |
+| `task deploy` | Deploy the full stack from pinned GHCR images |
 | `task cid -- <CVE-ID...>` | Collect specific CVEs by ID |
 | `task ctw -- --since <datetime>` | Collect CVEs in a time window |
 | `task cpes` | Trigger CPE dictionary sync ([cve-maintenance](https://github.com/dillsh/cve-maintenance)) |

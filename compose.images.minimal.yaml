@@ -1,0 +1,10 @@
+services:
+  cve-core:
+    build: !reset null
+    image: ${CVE_CORE_IMAGE:?Set CVE_CORE_IMAGE to a published image digest}
+  cve-collector:
+    build: !reset null
+    image: ${CVE_COLLECTOR_IMAGE:?Set CVE_COLLECTOR_IMAGE to a published image digest}
+  cve-maintenance:
+    build: !reset null
+    image: ${CVE_MAINTENANCE_IMAGE:?Set CVE_MAINTENANCE_IMAGE to a published image digest}
