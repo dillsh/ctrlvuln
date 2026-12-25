@@ -10,7 +10,7 @@ Project domain: `ctrlvuln.dev`
 
 **Does PHP File Manager 1.6.1 match a recent CVE?**
 
-[Try this query on the public API](https://ctrlvuln.dev/api/v1/cves/by-product?vendor=dulldusk&product=phpfm&version=1.6.1) (planned deployment).
+[Try this query on the public API](https://ctrlvuln.dev/api/v1/cves/by-product?vendor=dulldusk&product=phpfm&version=1.6.1)
 
 If the demo is unavailable, try again later or [run the stack locally](#getting-started). To reproduce the local result, complete the [re-enrichment example](#try-re-enrichment-with-a-verified-mapping) and run:
 
