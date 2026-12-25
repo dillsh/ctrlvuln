@@ -6,51 +6,6 @@ Project domain: `ctrlvuln.dev`
 
 [REST API](https://github.com/dillsh/cve-core#rest-api) · [Architecture](#architecture) · [Run locally](#getting-started)
 
-## Try the REST API
-
-**Does PHP File Manager 1.6.1 match a recent CVE?**
-
-[Try this query on the public API](https://ctrlvuln.dev/api/v1/cves/by-product?vendor=dulldusk&product=phpfm&version=1.6.1)
-
-If the demo is unavailable, try again later or [run the stack locally](#getting-started). To reproduce the local result, complete the [re-enrichment example](#try-re-enrichment-with-a-verified-mapping) and run:
-
-```bash
-curl --fail --silent --show-error --get 'http://localhost:8080/api/v1/cves/by-product' \
-  --data-urlencode 'vendor=dulldusk' \
-  --data-urlencode 'product=phpfm' \
-  --data-urlencode 'version=1.6.1'
-```
-
-Example response excerpt after re-enrichment:
-
-```json
-{
-  "resolved_as": [{"vendor": "dulldusk", "product": "phpfilemanager"}],
-  "queried_version": "1.6.1",
-  "cves": [
-    {
-      "cve_id": "CVE-2026-72592",
-      "affected": [
-        {
-          "vendor": "dulldusk",
-          "product": "phpfm",
-          "versions": ["1.6.1"],
-          "cpes": ["cpe:2.3:a:dulldusk:phpfilemanager:1.6.1:*:*:*:*:*:*:*"]
-        }
-      ]
-    }
-  ]
-}
-```
-
-CtrlVuln resolved the alias `phpfm` to `phpfilemanager` and matched version `1.6.1` using a CPE from the NVD dictionary. The live query may return an empty list once the record ages out of the configured search window. The full response includes coverage notes, available CVSS scores, and a link to the original CVE record.
-
-**Coverage.** CtrlVuln collects new and updated records from the [official CVE List](https://github.com/CVEProject/cvelistV5). By default, collection requires at least one CVSS score of 8.0 or higher. Product search uses a configurable window based on when records were last updated in CtrlVuln (7 days by default, including updates from re-enrichment). An empty result means no stored record matched the query within that window.
-
-**Version matching.** CtrlVuln can expand SemVer and CalVer ranges and use versions explicitly listed in a CVE record. Coverage for other versioning schemes may be incomplete. When you supply a version, the API matches it against the CPE version field. Follow `source_url` to check whether the CVE applies to your specific build, platform, or configuration.
-
-To browse recent updates across products, use [the recent CVEs endpoint](https://github.com/dillsh/cve-core#rest-api).
-
 ---
 
 - [Why It Exists](#why-it-exists)
@@ -87,6 +42,11 @@ During ingestion, the collector looks up vendor and product names in CtrlVuln's 
 Unresolved names go through a separate review pipeline. One LLM agent proposes a match against the NVD CPE dictionary, and a second independently validates the proposal. Ambiguous matches go to manual review. The two agents run as separate scheduled tasks in the operator's AI platform account, outside the Docker Compose stack. See [deployment and agent instructions in cve-maintenance](https://github.com/dillsh/cve-maintenance#deployment-and-alias-review).
 
 Collection continues while names are being resolved. After importing a verified mapping, CtrlVuln re-enriches recent CVE records that match it.
+
+**Coverage.** CtrlVuln collects new and updated records from the [official CVE List](https://github.com/CVEProject/cvelistV5). By default, collection requires at least one CVSS score of 8.0 or higher. Product search uses a configurable window based on when records were last updated in CtrlVuln (7 days by default, including updates from re-enrichment). An empty result means no stored record matched the query within that window.
+
+**Version matching.** CtrlVuln can expand SemVer and CalVer ranges and use versions explicitly listed in a CVE record. Coverage for other versioning schemes may be incomplete. When you supply a version, the API matches it against the CPE version field. Follow `source_url` to check whether the CVE applies to your specific build, platform, or configuration.
+
 
 ---
 
@@ -171,7 +131,7 @@ retains its wildcard version.
 
 | Repository | Description |
 |---|---|
-| [cve-project](https://github.com/dillsh/cve-project) | Infrastructure & orchestration (this repo) |
+| [ctrlvuln](https://github.com/dillsh/ctrlvuln) | Infrastructure & orchestration (this repo) |
 | [cve-core](https://github.com/dillsh/cve-core) | Core storage service (PostgreSQL, gRPC, REST) |
 | [cve-collector](https://github.com/dillsh/cve-collector) | CVE ingestion service with Temporal workflows |
 | [cve-maintenance](https://github.com/dillsh/cve-maintenance) | CPE sync, synonym resolution, re-enrichment |
@@ -199,8 +159,8 @@ The quickstart runs the minimal stack on Linux AMD64 using service images publis
 ##### 1. Clone the project repository
 
 ```bash
-git clone https://github.com/dillsh/cve-project
-cd cve-project
+git clone https://github.com/dillsh/ctrlvuln
+cd ctrlvuln
 ```
 
 ##### 2. Configure the stack
@@ -285,8 +245,8 @@ summaries. On the server, run `git pull --ff-only` and rerun the deploy script.
 ##### 5. Collect one CVE and query the API
 
 Once [cve-core](https://github.com/dillsh/cve-core) and the
-[cve-collector](https://github.com/dillsh/cve-collector) worker are ready, load the
-first PHP File Manager CVE used in [Try the REST API](#try-the-rest-api).
+[cve-collector](https://github.com/dillsh/cve-collector) worker are ready, collect the
+first CVE from the [PHP File Manager walkthrough](#try-re-enrichment-with-a-verified-mapping).
 
 ```bash
 quickstart_compose exec cve-collector uv run --no-sync python -m src.cli cve collect CVE-2026-72592
@@ -396,7 +356,7 @@ If the minimal stack is running on this host, stop it first to free ports
 quickstart_compose stop
 ```
 
-From the full stack's `cve-project` checkout, run:
+From the Full Stack checkout, run:
 
 ```bash
 ./scripts/deploy.sh
@@ -502,10 +462,10 @@ Explore via Grafana → Explore → datasource **VictoriaMetrics**, or http://lo
 ### DB Backup & Restore
 
 Full Stack runs PostgreSQL 18 with a dedicated data volume. Keep database
-backups in the `backups/` directory next to the `cve-project/` checkout.
+backups in the `backups/` directory next to the repository checkout.
 To restore a SQL dump on first startup, place it at
 `../backups/vulnerabilities.sql` before running `./scripts/deploy.sh` from
-`cve-project/`. The PostgreSQL logs report when initialization and restore
+the checkout. The PostgreSQL logs report when initialization and restore
 complete. This automatic restore runs when the data volume is empty.
 
 **Backup:**
