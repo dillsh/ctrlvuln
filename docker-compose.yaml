@@ -3,7 +3,7 @@ services:
     image: postgres:18
     container_name: cve-db
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     environment:
       POSTGRES_USER: cve-user
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
@@ -34,7 +34,7 @@ services:
       - postgres_password
     entrypoint: ["/bin/sh", "-c", "export POSTGRES_PWD=$(cat /run/secrets/postgres_password) && exec /etc/temporal/entrypoint.sh autosetup"]
     ports:
-      - "7233:7233"
+      - "127.0.0.1:7233:7233"
 
   temporal-web:
     image: temporalio/ui
@@ -43,16 +43,16 @@ services:
     environment:
       - TEMPORAL_ADDRESS=temporal:7233
     ports:
-      - "8233:8080"
+      - "127.0.0.1:8233:8080"
 
   cve-core:
     build:
       context: ../cve-core
     container_name: cve-core
     ports:
-      - "50051:50051"
-      - "8000:8000"
-      - "8080:8080"
+      - "127.0.0.1:50051:50051"
+      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:8080:8080"
     environment:
       # General
       ENVIRONMENT: ${ENVIRONMENT:-development}
@@ -73,6 +73,8 @@ services:
       GRPC_MAX_WORKERS: ${GRPC_MAX_WORKERS:-10}
       # REST API
       REST_PORT: 8080
+      # Trust forwarded client addresses from Caddy only.
+      FORWARDED_ALLOW_IPS: "172.30.251.2"
       RATE_LIMIT: ${RATE_LIMIT:-60/minute}
       # Metrics
       METRICS_PORT: 8000
@@ -83,6 +85,9 @@ services:
     secrets:
       - postgres_password
       - api_key_admin
+    networks:
+      - default
+      - api_proxy
     depends_on:
       postgres:
         condition: service_healthy
@@ -93,8 +98,8 @@ services:
       context: ../cve-collector
     container_name: cve-collector
     ports:
-      - "50052:50052"
-      - "8001:8001"
+      - "127.0.0.1:50052:50052"
+      - "127.0.0.1:8001:8001"
     environment:
       # General
       ENVIRONMENT: ${ENVIRONMENT:-development}
@@ -185,7 +190,7 @@ services:
     container_name: cve-maintenance
     command: [".venv/bin/python", "-m", "src.main"]
     ports:
-      - "8002:8002"
+      - "127.0.0.1:8002:8002"
     environment:
       # General
       ENVIRONMENT: ${ENVIRONMENT:-development}
@@ -251,8 +256,8 @@ services:
     image: apache/kafka:3.9.0
     container_name: cve-kafka
     ports:
-      - "9092:9092"
-      - "9094:9094"
+      - "127.0.0.1:9092:9092"
+      - "127.0.0.1:9094:9094"
     environment:
       KAFKA_NODE_ID: 0
       KAFKA_PROCESS_ROLES: broker,controller
@@ -278,7 +283,7 @@ services:
     image: provectuslabs/kafka-ui:latest
     container_name: cve-kafka-ui
     ports:
-      - "9093:8080"
+      - "127.0.0.1:9093:8080"
     environment:
       KAFKA_CLUSTERS_0_NAME: local
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
@@ -292,7 +297,7 @@ services:
     image: jonasal/devpi-server:latest
     container_name: cve-devpi
     ports:
-      - "3141:3141"
+      - "127.0.0.1:3141:3141"
     entrypoint:
       - /bin/sh
       - -c
@@ -332,7 +337,7 @@ services:
     image: victoriametrics/victoria-metrics:latest
     container_name: cve-victoriametrics
     ports:
-      - "8428:8428"
+      - "127.0.0.1:8428:8428"
     volumes:
       - vm_data:/victoria-metrics-data
       - ./monitoring/victoriametrics/prometheus.yml:/etc/victoriametrics/prometheus.yml:ro
@@ -345,7 +350,7 @@ services:
     image: victoriametrics/victoria-logs:latest
     container_name: cve-victorialogs
     ports:
-      - "9428:9428"
+      - "127.0.0.1:9428:9428"
     volumes:
       - vl_data:/vlogs-data
     command:
@@ -367,7 +372,7 @@ services:
     image: gcr.io/cadvisor/cadvisor:latest
     container_name: cve-cadvisor
     ports:
-      - "8081:8080"
+      - "127.0.0.1:8081:8080"
     volumes:
       - /:/rootfs:ro
       - /var/run:/var/run:ro
@@ -380,7 +385,7 @@ services:
     container_name: cve-grafana
     user: "0"
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
       - GF_USERS_ALLOW_SIGN_UP=false
@@ -400,6 +405,29 @@ services:
       - victoriametrics
       - victorialogs
     restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: [public-api]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      api_proxy:
+        ipv4_address: "172.30.251.2"
+    depends_on:
+      - cve-core
+    restart: unless-stopped
+
+networks:
+  api_proxy:
+    ipam:
+      config:
+        - subnet: "172.30.251.0/29"
 
 secrets:
   postgres_password:
@@ -434,3 +462,5 @@ volumes:
   vm_data:
   vl_data:
   grafana_data:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,20 @@
+{
+	servers {
+		protocols h1 h2
+	}
+}
+
+ctrlvuln.dev {
+	@public_api {
+		method GET
+		path /api/v1/cves/last /api/v1/cves/by-product
+	}
+
+	handle @public_api {
+		reverse_proxy cve-core:8080
+	}
+
+	handle {
+		respond 404
+	}
+}
