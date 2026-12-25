@@ -10,7 +10,7 @@ Project domain: `ctrlvuln.dev`
 
 **Does PHP File Manager 1.6.1 match a recent CVE?**
 
-[Try this query on the public API](https://ctrlvuln.dev/api/v1/cves/by-product?vendor=dulldusk&product=phpfm&version=1.6.1) (planned deployment).
+[Try this query on the public API](https://ctrlvuln.dev/api/v1/cves/by-product?vendor=dulldusk&product=phpfm&version=1.6.1)
 
 If the demo is unavailable, try again later or [run the stack locally](#getting-started). To reproduce the local result, complete the [re-enrichment example](#try-re-enrichment-with-a-verified-mapping) and run:
 
@@ -65,6 +65,7 @@ To browse recent updates across products, use [the recent CVEs endpoint](https:/
       - [Enrich CVEs with the NVD Dictionary](#enrich-cves-with-the-nvd-dictionary)
       - [Try Re-enrichment with a Verified Mapping](#try-re-enrichment-with-a-verified-mapping)
     - [Full Stack](#full-stack)
+      - [Publish the API over HTTPS](#publish-the-api-over-https)
       - [Collect More CVEs](#collect-more-cves)
   - [Local Package Index (devpi)](#local-package-index-devpi)
   - [Observability](#observability)
@@ -402,6 +403,25 @@ From the full stack's `cve-project` checkout, run:
 ```
 
 To apply a later release, run `git pull --ff-only` followed by the same script.
+
+##### Publish the API over HTTPS
+
+Point the DNS `A` record for `ctrlvuln.dev` to the server's public IPv4
+address. Add an `AAAA` record if the server is reachable over public IPv6.
+For Cloudflare DNS, select **DNS only** so requests reach Caddy directly.
+Allow inbound TCP ports `80` and `443` in the cloud firewall.
+
+Set `COMPOSE_PROFILES=public-api` in the server's `.env` and run
+`./scripts/deploy.sh`. [Caddy](deploy/Caddyfile) obtains and renews the TLS
+certificate and forwards GET requests to the two public REST endpoints.
+The other published ports listen on loopback and can be reached over SSH
+port forwarding. Keep the `caddy_data` volume to retain certificates.
+
+From another machine, check the public endpoint:
+
+```bash
+curl -fsS 'https://ctrlvuln.dev/api/v1/cves/last?days=1&limit=1'
+```
 
 ##### Collect More CVEs
 
