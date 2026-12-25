@@ -73,8 +73,8 @@ services:
       GRPC_MAX_WORKERS: ${GRPC_MAX_WORKERS:-10}
       # REST API
       REST_PORT: 8080
-      # Trust forwarded client addresses from Caddy only.
-      FORWARDED_ALLOW_IPS: "172.30.251.2"
+      # Accept forwarded client addresses only from the dedicated proxy subnet.
+      FORWARDED_ALLOW_IPS: "172.30.251.0/29"
       RATE_LIMIT: ${RATE_LIMIT:-60/minute}
       # Metrics
       METRICS_PORT: 8000
@@ -417,13 +417,13 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     networks:
-      api_proxy:
-        ipv4_address: "172.30.251.2"
+      - api_proxy
     depends_on:
       - cve-core
     restart: unless-stopped
 
 networks:
+  # Keep this subnet dedicated to cve-core and Caddy.
   api_proxy:
     ipam:
       config:
