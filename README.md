@@ -1,10 +1,8 @@
 # CtrlVuln
 
-A self-hosted platform for checking recent vulnerabilities by product and version. CtrlVuln ingests [official CVE records](https://github.com/CVEProject/cvelistV5), enriches them with [NVD CPE data](https://nvd.nist.gov/products/cpe), and selectively reprocesses affected records when verified product mappings are added.
+A self-hosted platform for checking recent vulnerabilities by product and version. CtrlVuln ingests [official CVE records](https://github.com/CVEProject/cvelistV5), enriches them with [NVD CPE data](https://nvd.nist.gov/products/cpe) and version information from upstream product repositories, and selectively reprocesses affected records when verified product mappings are added.
 
-Project domain: `ctrlvuln.dev`
-
-[REST API](https://github.com/dillsh/cve-core#rest-api) · [Architecture](#architecture) · [Run locally](#getting-started)
+**⇒ [Try the API](https://github.com/dillsh/cve-core#rest-api) ⇐** · [Architecture](#architecture) · [Run locally](#getting-started)
 
 ---
 
